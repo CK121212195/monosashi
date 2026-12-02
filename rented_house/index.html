@@ -604,10 +604,14 @@ input,select,textarea,button{font-weight:600}
       <div class="panel notes" id="notes"></div>
     </section>
 
+    <div class="kz-shelf" data-shelf="audible" data-title="本を耳で読む"></div>
+
     <section class="blk">
       <div class="blk-head"><span class="kicker">Ledger</span><h3>年次明細</h3></div>
       <div class="panel"><div class="tbl-scroll"><table id="yearTbl"></table></div></div>
     </section>
+
+    <div class="kz-shelf" data-shelf="firetv" data-title="あわせて"></div>
 
     <details class="src">
       <summary>根拠法令・出典と、この試算の限界　▾</summary>
@@ -1409,5 +1413,7 @@ $('print').addEventListener('click', () => window.print());
 
 render();
 </script>
+<script src="/assets/shelf.js?v=1" defer></script>
+
 </body>
 </html>
