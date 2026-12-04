@@ -571,6 +571,7 @@ routes.home = () => {
     <a class="mode card" href="#grammar"><span class="mode-ic">📘</span><h2>文法解説</h2><p>高校文法の全範囲から、TOEIC上級の語法、難関大・東大レベルの読解・和訳・英作文まで${GRAM.length}単元。演習${GQ.length}問つき。</p></a>
     <a class="mode card" href="#confuse"><span class="mode-ic">🔍</span><h2>紛らわしい語ドリル</h2><p>conform / confirm のような一文字違い・似た意味の語 ${CONF.length}組。違う文字に色がつくので、目で見て区別できます。</p></a>
     <a class="mode card" href="#words"><span class="mode-ic">⭐</span><h2>単語帳と復習</h2><p>☆で入れた語と、間違えた問題の語を、忘れかけた頃に出し直します（間隔反復）。 <span class="badge" data-due hidden></span></p></a>
+    <a class="mode card" href="/eigo/maekara/"><span class="mode-ic">🎬</span><h2>動画：前から読む4ステップ</h2><p>返り読みのクセを直す約17分の解説動画。スラッシュ・ツッコミ・映像化・音読の4ステップと、単語は分かるのに意味がズレる原因TOP4を、練習問題つきで。</p></a>
   </section>
 
   <section class="features">
