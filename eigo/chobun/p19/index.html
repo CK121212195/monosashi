@@ -20,14 +20,27 @@
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#FFC83D">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
-<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<script>/* 画面の明るさ（ライト／ダーク）：保存した設定か端末の設定を、描画の前に当てる（白く光るのを防ぐ） */
+(function(d,w){var K='eigo-theme',r=d.documentElement,m=w.matchMedia&&w.matchMedia('(prefers-color-scheme: dark)'),mem;
+function get(){var v=mem;if(v===void 0){try{v=localStorage.getItem(K)}catch(e){}}return v==='light'||v==='dark'?v:'auto'}
+function apply(){var p=get(),t=p==='auto'?(m&&m.matches?'dark':'light'):p,c=d.querySelector('meta[name="theme-color"]'),q=d.querySelectorAll('[data-theme-toggle]'),i;
+r.setAttribute('data-theme',t);if(c)c.setAttribute('content',t==='dark'?'#141A2B':'#FFC83D');
+for(i=0;i<q.length;i++){q[i].setAttribute('aria-pressed',t==='dark'?'true':'false');q[i].title=t==='dark'?'ライトモードに切り替え':'ダークモードに切り替え'}return t}
+w.eigoTheme={get:get,apply:apply,set:function(p){mem=p==='light'||p==='dark'?p:'auto';try{if(mem==='auto')localStorage.removeItem(K);else localStorage.setItem(K,mem)}catch(e){}return apply()}};
+apply();
+if(m){if(m.addEventListener)m.addEventListener('change',apply);else if(m.addListener)m.addListener(apply)}
+w.addEventListener('storage',function(e){if(e.key===K||e.key===null){mem=void 0;apply()}});
+d.addEventListener('DOMContentLoaded',apply);
+d.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-theme-toggle]');if(b)w.eigoTheme.set(r.getAttribute('data-theme')==='dark'?'light':'dark')});
+})(document,window);</script>
+<link rel="icon" href="/eigo/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/eigo/favicon-32.png">
+<link rel="apple-touch-icon" href="/eigo/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Nunito:wght@600;700;800&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/eigo/style.css?v=5">
-<link rel="stylesheet" href="/eigo/static.css?v=3">
+<link rel="stylesheet" href="/eigo/style.css?v=9">
+<link rel="stylesheet" href="/eigo/static.css?v=4">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"英語のものさし","item":"https://kazumono.com/eigo/"},{"@type":"ListItem","position":2,"name":"長文","item":"https://kazumono.com/eigo/chobun/"},{"@type":"ListItem","position":3,"name":"When the Measure Becomes the Target","item":"https://kazumono.com/eigo/chobun/p19/"}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"When the Measure Becomes the Target","alternateName":"測る物差しが目標になるとき","description":"測る物差しが目標になるとき。AI・テクノロジーを題材にした257語の英語長文と設問4問。英検1級・TOEIC上級レベル、全訳・解説・音声つき。","inLanguage":["en","ja"],"learningResourceType":["読解問題"],"educationalLevel":"英検1級レベル（TOEIC 751〜990相当）","isAccessibleForFree":true,"about":"AI・テクノロジー","url":"https://kazumono.com/eigo/chobun/p19/","provider":{"@type":"Organization","name":"数字のものさし","url":"https://kazumono.com/"},"dateModified":"2026-11-24"}</script>
 </head>
@@ -45,6 +58,7 @@
       <a href="/eigo/#words"><span aria-hidden="true">⭐</span>単語帳</a>
       <a href="/eigo/#stats"><span aria-hidden="true">📈</span>記録</a>
     </nav>
+    <button class="ib theme-btn" type="button" data-theme-toggle aria-pressed="false" aria-label="ダークモード" title="ダークモードに切り替え"><span class="t-moon" aria-hidden="true">🌙</span><span class="t-sun" aria-hidden="true">☀️</span></button>
   </div>
 </header>
 <nav class="gbar" aria-label="試験別の勉強法と単語一覧"><div class="gbar-in"><span class="gbar-l">試験別の勉強法</span><a href="/eigo/eiken/">英検</a><a href="/eigo/toeic/">TOEIC</a><a href="/eigo/kyotsu/">共通テスト</a><a href="/eigo/nankan/">難関大</a><span class="gbar-sep" aria-hidden="true"></span><span class="gbar-l">単語一覧</span><a href="/eigo/tango/">すべて</a><a href="/eigo/tango/2kyu/">2級</a><a href="/eigo/tango/jun1/">準1級</a><a href="/eigo/tango/1kyu/">1級</a><a href="/eigo/tango/jukugo/">熟語</a><a href="/eigo/tango/katakana/">カタカナ発音</a><a href="/eigo/tango/toukei/">統計</a></div></nav>
