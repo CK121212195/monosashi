@@ -20,14 +20,27 @@
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#FFC83D">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
-<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<script>/* 画面の明るさ（ライト／ダーク）：保存した設定か端末の設定を、描画の前に当てる（白く光るのを防ぐ） */
+(function(d,w){var K='eigo-theme',r=d.documentElement,m=w.matchMedia&&w.matchMedia('(prefers-color-scheme: dark)'),mem;
+function get(){var v=mem;if(v===void 0){try{v=localStorage.getItem(K)}catch(e){}}return v==='light'||v==='dark'?v:'auto'}
+function apply(){var p=get(),t=p==='auto'?(m&&m.matches?'dark':'light'):p,c=d.querySelector('meta[name="theme-color"]'),q=d.querySelectorAll('[data-theme-toggle]'),i;
+r.setAttribute('data-theme',t);if(c)c.setAttribute('content',t==='dark'?'#141A2B':'#FFC83D');
+for(i=0;i<q.length;i++){q[i].setAttribute('aria-pressed',t==='dark'?'true':'false');q[i].title=t==='dark'?'ライトモードに切り替え':'ダークモードに切り替え'}return t}
+w.eigoTheme={get:get,apply:apply,set:function(p){mem=p==='light'||p==='dark'?p:'auto';try{if(mem==='auto')localStorage.removeItem(K);else localStorage.setItem(K,mem)}catch(e){}return apply()}};
+apply();
+if(m){if(m.addEventListener)m.addEventListener('change',apply);else if(m.addListener)m.addListener(apply)}
+w.addEventListener('storage',function(e){if(e.key===K||e.key===null){mem=void 0;apply()}});
+d.addEventListener('DOMContentLoaded',apply);
+d.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-theme-toggle]');if(b)w.eigoTheme.set(r.getAttribute('data-theme')==='dark'?'light':'dark')});
+})(document,window);</script>
+<link rel="icon" href="/eigo/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/eigo/favicon-32.png">
+<link rel="apple-touch-icon" href="/eigo/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Nunito:wght@600;700;800&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/eigo/style.css?v=5">
-<link rel="stylesheet" href="/eigo/static.css?v=3">
+<link rel="stylesheet" href="/eigo/style.css?v=9">
+<link rel="stylesheet" href="/eigo/static.css?v=4">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"英語のものさし","item":"https://kazumono.com/eigo/"},{"@type":"ListItem","position":2,"name":"単語一覧","item":"https://kazumono.com/eigo/tango/"},{"@type":"ListItem","position":3,"name":"統計の英単語","item":"https://kazumono.com/eigo/tango/toukei/"}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"統計の英単語","description":"平均（mean）、標準偏差（standard deviation）、帰無仮説（null hypothesis）、残差（residual）など、統計検定2級・大学の統計で使う英単語67語を、意味・発音記号・音声・語源のメモつきで。統計ソフトの出力の英語も解説。無料。","inLanguage":["en","ja"],"learningResourceType":["単語リスト"],"educationalLevel":"大学基礎課程","teaches":["統計用語の英語"],"isAccessibleForFree":true,"url":"https://kazumono.com/eigo/tango/toukei/","provider":{"@type":"Organization","name":"数字のものさし","url":"https://kazumono.com/"},"dateModified":"2026-11-24"}</script>
 </head>
@@ -45,13 +58,14 @@
       <a href="/eigo/#words"><span aria-hidden="true">⭐</span>単語帳</a>
       <a href="/eigo/#stats"><span aria-hidden="true">📈</span>記録</a>
     </nav>
+    <button class="ib theme-btn" type="button" data-theme-toggle aria-pressed="false" aria-label="ダークモード" title="ダークモードに切り替え"><span class="t-moon" aria-hidden="true">🌙</span><span class="t-sun" aria-hidden="true">☀️</span></button>
   </div>
 </header>
 <nav class="gbar" aria-label="試験別の勉強法と単語一覧"><div class="gbar-in"><span class="gbar-l">試験別の勉強法</span><a href="/eigo/eiken/">英検</a><a href="/eigo/toeic/">TOEIC</a><a href="/eigo/kyotsu/">共通テスト</a><a href="/eigo/nankan/">難関大</a><span class="gbar-sep" aria-hidden="true"></span><span class="gbar-l">単語一覧</span><a href="/eigo/tango/">すべて</a><a href="/eigo/tango/2kyu/">2級</a><a href="/eigo/tango/jun1/">準1級</a><a href="/eigo/tango/1kyu/">1級</a><a href="/eigo/tango/jukugo/">熟語</a><a href="/eigo/tango/katakana/">カタカナ発音</a><a href="/eigo/tango/toukei/" class="on" aria-current="page">統計</a></div></nav>
 <main class="wrap st">
   <nav class="crumb" aria-label="パンくずリスト"><a href="/eigo/">英語のものさし</a> › <a href="/eigo/tango/">単語一覧</a> › <span>統計の英単語</span></nav>
   <h1 class="st-h1">統計の英単語（67語）</h1>
-<style>.st-tk .cg-w{white-space:normal;width:27%;font-size:20px;line-height:1.35}.st-tk td{overflow-wrap:anywhere;vertical-align:top;padding-top:12px;padding-bottom:12px}.st-tk td:last-child{line-height:1.75}.st-tk td:nth-child(2){width:1%}.st-tko td{overflow-wrap:anywhere;vertical-align:top;padding-top:12px;padding-bottom:12px;line-height:1.7}.st-tko td:first-child{width:40%}.st-tko .cg-w{white-space:normal;font-size:17px}.st-tko code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;background:rgba(34,43,69,.06);border-radius:6px;padding:2px 7px}@media(max-width:560px){.st-tk .cg-w{font-size:17px;width:34%}.st-tk td,.st-tko td{font-size:14px}.st-tko td:first-child{width:46%}.st-tko code{font-size:13px}}</style>
+<style>.st-tk .cg-w{white-space:normal;width:27%;font-size:20px;line-height:1.35}.st-tk td{overflow-wrap:anywhere;vertical-align:top;padding-top:12px;padding-bottom:12px}.st-tk td:last-child{line-height:1.75}.st-tk td:nth-child(2){width:1%}.st-tko td{overflow-wrap:anywhere;vertical-align:top;padding-top:12px;padding-bottom:12px;line-height:1.7}.st-tko td:first-child{width:40%}.st-tko .cg-w{white-space:normal;font-size:17px}.st-tko code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;background:var(--code-bg,rgba(34,43,69,.06));border-radius:6px;padding:2px 7px}@media(max-width:560px){.st-tk .cg-w{font-size:17px;width:34%}.st-tk td,.st-tko td{font-size:14px}.st-tko td:first-child{width:46%}.st-tko code{font-size:13px}}</style>
   <p class="glead">統計検定2級や大学の統計の授業で出てくる用語を、英語で67語まとめました。教科書・論文・統計ソフトの出力は英語で書かれていることが多く、英語の意味を知ると、日本語の用語がなぜそう呼ばれるのかも見えてきます。すべての語に発音記号と音声がついています。</p>
   <div class="st-cta card"><div><b>統計検定2級の練習問題もあります</b><p>統計のものさし：出題形式に合わせたオリジナル100問・解説つき・無料。</p></div><a class="btn btn-sun" href="/toukei2/">問題を解く →</a></div>
   <p class="st-links"><a href="#tk-1">データを要約する</a> <a href="#tk-2">データを集める</a> <a href="#tk-3">確率と確率分布</a> <a href="#tk-4">標本分布と推定</a> <a href="#tk-5">仮説検定</a> <a href="#tk-6">回帰分析</a> <a href="#tk-out">統計ソフトの出力</a></p>

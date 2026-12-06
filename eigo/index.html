@@ -25,13 +25,26 @@
 <meta property="og:locale" content="ja_JP">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#FFC83D">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
-<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<script>/* 画面の明るさ（ライト／ダーク）：保存した設定か端末の設定を、描画の前に当てる（白く光るのを防ぐ） */
+(function(d,w){var K='eigo-theme',r=d.documentElement,m=w.matchMedia&&w.matchMedia('(prefers-color-scheme: dark)'),mem;
+function get(){var v=mem;if(v===void 0){try{v=localStorage.getItem(K)}catch(e){}}return v==='light'||v==='dark'?v:'auto'}
+function apply(){var p=get(),t=p==='auto'?(m&&m.matches?'dark':'light'):p,c=d.querySelector('meta[name="theme-color"]'),q=d.querySelectorAll('[data-theme-toggle]'),i;
+r.setAttribute('data-theme',t);if(c)c.setAttribute('content',t==='dark'?'#141A2B':'#FFC83D');
+for(i=0;i<q.length;i++){q[i].setAttribute('aria-pressed',t==='dark'?'true':'false');q[i].title=t==='dark'?'ライトモードに切り替え':'ダークモードに切り替え'}return t}
+w.eigoTheme={get:get,apply:apply,set:function(p){mem=p==='light'||p==='dark'?p:'auto';try{if(mem==='auto')localStorage.removeItem(K);else localStorage.setItem(K,mem)}catch(e){}return apply()}};
+apply();
+if(m){if(m.addEventListener)m.addEventListener('change',apply);else if(m.addListener)m.addListener(apply)}
+w.addEventListener('storage',function(e){if(e.key===K||e.key===null){mem=void 0;apply()}});
+d.addEventListener('DOMContentLoaded',apply);
+d.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-theme-toggle]');if(b)w.eigoTheme.set(r.getAttribute('data-theme')==='dark'?'light':'dark')});
+})(document,window);</script>
+<link rel="icon" href="/eigo/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/eigo/favicon-32.png">
+<link rel="apple-touch-icon" href="/eigo/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Nunito:wght@600;700;800&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebApplication","name":"英語のものさし","url":"https://kazumono.com/eigo/","applicationCategory":"EducationalApplication","operatingSystem":"Web","inLanguage":["ja","en"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},
@@ -60,6 +73,7 @@
       <a href="#words" data-r="words"><span aria-hidden="true">⭐</span>単語帳<span class="badge" data-due hidden></span></a>
       <a href="#stats" data-r="stats"><span aria-hidden="true">📈</span>記録</a>
     </nav>
+    <button class="ib theme-btn" type="button" data-theme-toggle aria-pressed="false" aria-label="ダークモード" title="ダークモードに切り替え"><span class="t-moon" aria-hidden="true">🌙</span><span class="t-sun" aria-hidden="true">☀️</span></button>
     <button class="ib set-btn" id="openSet" aria-label="発音と表示の設定" title="発音と表示の設定">⚙️</button>
   </div>
 </header>
@@ -79,6 +93,11 @@
     <label class="chip"><input type="radio" name="rate" value="0.75"><span>ゆっくり</span></label>
     <label class="chip"><input type="radio" name="rate" value="0.9"><span>やや遅め</span></label>
     <label class="chip"><input type="radio" name="rate" value="1"><span>ふつう</span></label>
+  </fieldset>
+  <fieldset><legend>画面の明るさ</legend>
+    <label class="chip"><input type="radio" name="theme" value="auto"><span>端末の設定に合わせる</span></label>
+    <label class="chip"><input type="radio" name="theme" value="light"><span>☀️ ライト</span></label>
+    <label class="chip"><input type="radio" name="theme" value="dark"><span>🌙 ダーク</span></label>
   </fieldset>
   <label class="check"><input type="checkbox" name="hover"> カーソルを合わせたら訳を出す（オフにするとクリックで表示）</label>
   <div class="dlg-note">
@@ -121,6 +140,6 @@
 <script src="data/grammar4.js?v=1"></script>
 <script src="data/shiken-sample.js?v=1"></script>
 <script src="audio/index.js?v=3"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

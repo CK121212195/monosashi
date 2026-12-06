@@ -1662,6 +1662,8 @@ function initSettings() {
     if (t.name === 'accent') Store.d.set.accent = t.value;
     if (t.name === 'rate') Store.d.set.rate = +t.value;
     if (t.name === 'hover') Store.d.set.hover = t.checked;
+    // 画面の明るさは解説ページとも共有するため、学習記録とは別に保存する（各ページの <head> のスクリプトが読む）
+    if (t.name === 'theme') { if (window.eigoTheme) window.eigoTheme.set(t.value); return; }
     Store.save(); renderVoiceInfo();
   });
   $('#testVoice').addEventListener('click', () => Speech.speak('The committee will confirm whether the design conforms to the new standard.'));
@@ -1671,6 +1673,8 @@ function syncSettings() {
   $$('#settings [name=accent]').forEach(r => r.checked = r.value === s.accent);
   $$('#settings [name=rate]').forEach(r => r.checked = +r.value === s.rate);
   $('#settings [name=hover]').checked = s.hover;
+  const th = window.eigoTheme ? window.eigoTheme.get() : 'auto';
+  $$('#settings [name=theme]').forEach(r => r.checked = r.value === th);
 }
 
 /* ---------------- 起動 ---------------- */
