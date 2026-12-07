@@ -7,7 +7,7 @@ EIGO.EX = Object.assign(EIGO.EX || {}, {
   "abide by": ["All players must **abide by** the rules.","すべての選手は規則に従わなければならない。"],
   "above all": ["**Above all**, be honest with yourself.","何よりも、自分に正直でいなさい。"],
   "according to": ["**According to** the weather forecast, it will rain tomorrow.","天気予報によると、明日は雨だ。"],
-  "account for": ["Analysts expect the new product to **account for** sales growth for the next several years.","アナリストは、新製品が今後数年間の売上成長の大部分を占めると予想している。"],
+  "account for": ["Analysts expect the new product to **account for** sales growth for the next several years.","アナリストは、今後数年間の売上の伸びは新製品によるものになると予想している。"],
   "add up to": ["The costs **add up to** more than a thousand dollars.","費用は合計で1000ドルを超える。"],
   "air conditioner": ["The **air conditioner** in my room is broken.","私の部屋のエアコンが壊れている。"],
   "air conditioning": ["The office has no **air conditioning**.","その事務所には冷房がない。"],
