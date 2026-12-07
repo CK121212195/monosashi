@@ -867,7 +867,7 @@ const VLV = [
 ];
 const VSTAGE = 50;
 const VMODES = { ej: '英語 → 意味', je: '意味 → 英語', li: '聞いて選ぶ' };
-const EX_FILES = ['data/ex-c.js?v=1', 'data/ex-b.js?v=1', 'data/ex-a.js?v=1', 'data/ex-p.js?v=1'];
+const EX_FILES = ['data/ex-c.js?v=1', 'data/ex-b.js?v=1', 'data/ex-a.js?v=1', 'data/ex-p.js?v=2'];
 let VLIST = null;
 let vq = null;   // いま解いているセット
 function vLists() {

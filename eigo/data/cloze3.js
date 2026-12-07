@@ -10,7 +10,7 @@ EIGO.CLOZE.push(
 { id: "c252", lv: "B", cat: "idiom", tp: "stocks",
   q: "Analysts expect the new product to ___ sales growth for the next several years.",
   o: ["account for", "run short of", "fall back on", "stand up to"], a: 0,
-  ja: "アナリストは、新製品が今後数年間の売上成長の大部分を占めると予想している。",
+  ja: "アナリストは、今後数年間の売上の伸びは新製品によるものになると予想している。",
   ex: "account for ～ は「（割合を）占める・説明する」。run short of は「～が不足する」、fall back on は「（最後の手段として）頼る」、stand up to は「立ち向かう」。" },
 { id: "c253", lv: "B", cat: "vocab", tp: "stocks",
   q: "Many investors regard gold as a safe ___ during times of political uncertainty.",
