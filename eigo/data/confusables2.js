@@ -8,7 +8,7 @@ EIGO.CONFUSE.push(
   { g: ["allusion", "illusion", "delusion"], m: ["ほのめかし・言及", "錯覚・幻想", "（根拠のない）思い込み・妄想"],
     tip: "allusion は allude（ほのめかす）の名詞。illusion は目の錯覚（optical illusion）。delusion は本人が強く信じ込んでいる誤り。",
     q: [ { s: "The novel is full of ___s to Greek mythology.", a: 0, ja: "その小説はギリシャ神話への言及であふれている。" },
-         { s: "The mirrors create the ___ of a much larger room.", a: 1, ja: "鏡のおかげで、部屋がずっと広いように錯覚させる。" },
+         { s: "The mirrors create the ___ of a much larger room.", a: 1, ja: "鏡によって、部屋がずっと広いかのような錯覚が生まれる。" },
          { s: "He suffers from the ___ that everyone is against him.", a: 2, ja: "彼は皆が自分に敵対しているという妄想にとらわれている。" } ] },
   { g: ["ascent", "assent"], m: ["上昇・登ること", "同意（する）"],
     tip: "aSCent は SCale（よじ登る）の SC。aSSent は SAY yes（同意する）の S。",
