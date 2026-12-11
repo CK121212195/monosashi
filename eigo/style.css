@@ -83,8 +83,16 @@ h1,h2,h3{font-weight:900;line-height:1.45;letter-spacing:.02em}
 .theme-btn{font-size:18px}
 .theme-btn+.set-btn{margin-left:-8px}
 .theme-btn .t-sun{display:none}
-/* ボタンを足した分、PCの幅が狭いときはメニューの左右の余白を少し詰め、折り返しが増えないようにする */
-@media (min-width:721px) and (max-width:1100px){.nav a{padding-left:8px;padding-right:8px}}
+/* 単語検索（虫めがね）。🔍は「紛らわしい語」のメニューで使っているため、線の絵で区別する */
+.srch-btn{font-size:18px;text-decoration:none}
+.srch-ic{width:1.2em;height:1.2em;display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.srch-btn+.theme-btn{margin-left:-8px}
+/* ボタンを足した分、PCの幅が狭いとき（721〜1100px）は、メニューの左右の余白、ロゴ・メニュー・ボタンの間、ボタンの左右の余白を少し詰め、
+   メニューの折り返しが増えないようにする（ボタンどうしの間は 8px のまま） */
+@media (min-width:721px) and (max-width:1100px){.top-in{gap:10px}.nav a{padding-left:6px;padding-right:6px}.srch-btn+.theme-btn,.theme-btn+.set-btn{margin-left:-2px}.top-in .ib{padding-left:6px;padding-right:6px}}
+/* 検索ボタン（虫めがね）を足した分、PCではメニューの左右の余白と間を少し詰める */
+@media (min-width:721px){.nav{gap:2px}}
+@media (min-width:1101px){.nav a{padding-left:10px;padding-right:10px}}
 
 /* ---------- ボタン類 ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 26px;border-radius:999px;border:none;font-size:15.5px;font-weight:900;letter-spacing:.04em;text-decoration:none;cursor:pointer;transition:transform .15s,box-shadow .15s,filter .15s;color:var(--ink)}
@@ -453,6 +461,8 @@ legend{font-weight:900;font-size:14px;margin-bottom:8px}
   .set-btn{margin-left:auto}
   .theme-btn{margin-left:auto}
   .theme-btn+.set-btn{margin-left:0}
+  .srch-btn{margin-left:auto}
+  .srch-btn+.theme-btn{margin-left:0}
   .wrap{padding:0 14px 50px}
   .stats-row{grid-template-columns:repeat(2,1fr)}
   .modes,.feat-grid{grid-template-columns:1fr}
@@ -471,9 +481,89 @@ legend{font-weight:900;font-size:14px;margin-bottom:8px}
   .page-head h1{font-size:25px}
   .flash-w{font-size:30px}
 }
-/* とても狭い画面（320px未満）では、アプリのヘッダーの🌙を隠す（⚙️の設定からも切り替えられるため） */
-@media (max-width:319px){.top-in:has(.set-btn) .theme-btn{display:none}.top-in:has(.set-btn) .theme-btn+.set-btn{margin-left:auto}}
+/* とても狭い画面では、アプリのヘッダーの🌙を隠す（⚙️の設定からも切り替えられるため）。
+   検索ボタン（虫めがね）を足したので、340px未満から隠し、360px未満ではロゴの文字を少し小さくする */
+@media (max-width:339px){.top-in:has(.set-btn) .theme-btn{display:none}}
+@media (max-width:359px){.logo-t{font-size:16px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- 単語検索 ---------- */
+.srch-wrap{padding:14px 16px;max-width:780px}
+.srch-box{display:flex;gap:10px;align-items:center}
+.srch-box input{flex:1;min-width:0;-webkit-appearance:none;appearance:none;font:inherit;font-size:17px;line-height:1.4;padding:10px 16px;border-radius:999px;border:2px solid var(--line2);background:var(--card);color:var(--ink)}
+.srch-box input::placeholder{color:var(--sub);opacity:.85}
+.srch-box input:focus{outline:none;border-color:var(--sky);box-shadow:0 0 0 3px var(--sky-s)}
+.srch-box .btn{flex:none;padding:10px 22px;box-shadow:0 4px 0 var(--sun-e)}
+.srch-sug{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.srch-sug[hidden]{display:none}
+.srch-sug-l{font-size:12px;font-weight:800;color:var(--sub);margin-right:2px}
+.srch-chip{display:inline-flex;align-items:baseline;gap:6px;max-width:100%;padding:4px 12px;border-radius:999px;border:1.5px solid var(--line2);background:var(--card);color:var(--ink);font:inherit;font-size:14px;line-height:1.5;cursor:pointer}
+.srch-chip span{font-family:var(--en);font-weight:600;white-space:nowrap}
+.srch-chip small{color:var(--sub);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:12em}
+.srch-chip:hover{border-color:var(--sky);background:var(--sky-s)}
+.srch-res{max-width:780px;margin:18px 0 26px}
+.srch-hint{font-size:14px}
+.srch-card{padding:20px 22px}
+.sv{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 14px;border-radius:12px;font-size:15px;line-height:1.5}
+.sv b{font-weight:900}
+.sv-in{background:var(--leaf-s);color:var(--leaf-d)}
+.sv-out{background:var(--grape-s);color:var(--grape-d)}
+.srch-msg{margin:0 0 12px;font-size:14.5px;line-height:1.8}
+.srch-form{margin:0 0 12px;font-size:13.5px;color:var(--sub)}
+.srch-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px}
+.srch-w{font-family:var(--en);font-size:32px;font-weight:600;line-height:1.25;letter-spacing:0;margin:0;overflow-wrap:anywhere}
+.srch-btns{display:flex;gap:6px;margin-left:auto}
+.srch-ipa{margin:4px 0 0}
+.srch-ja{margin:6px 0 0;font-size:16px}
+.srch-h3{font-size:15px;margin:22px 0 8px}
+.srch-st{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:14px}
+.srch-st dt{font-weight:800;color:var(--sub)}
+.srch-st dd{margin:0}
+.srch-where{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.srch-where li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line)}
+.sw-ic{flex:none;font-size:18px;line-height:1.5}
+.srch-where b{display:block;font-size:14px}
+.srch-where span,.srch-where a{display:block;font-size:13.5px}
+.srch-where a small{margin-left:6px;color:var(--sub)}
+.srch-where .btn{display:inline-flex;margin-top:6px}
+.srch-near{margin:0 0 12px}
+.srch-near-l{margin:0 0 6px;font-size:13.5px;font-weight:800}
+.srch-near .srch-chip{margin:0 6px 6px 0}
+.humble{margin:14px 0 0;padding:14px 18px;border-radius:14px;background:var(--sun-s);border:1px solid var(--sun-line)}
+.humble-t{margin:0 0 4px;font-family:var(--en);font-size:22px;font-weight:600;font-style:italic;color:var(--sun-t)}
+.humble p:last-child{margin:0;font-size:14.5px}
+.srch-ext{margin-top:18px;padding-top:14px;border-top:1px dashed var(--line2)}
+.srch-ext-l{margin:0 0 8px;font-size:13.5px;font-weight:800}
+.srch-ext-l small{font-weight:500;color:var(--sub)}
+.srch-ext-a{display:flex;flex-wrap:wrap;gap:8px}
+.srch-jl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.srch-jl button{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;width:100%;text-align:left;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font:inherit;cursor:pointer}
+.srch-jl button:hover{border-color:var(--sky);background:var(--sky-s)}
+.srch-jw{font-family:var(--en);font-size:17px;font-weight:600}
+.srch-jm{flex-basis:100%;font-size:13.5px;color:var(--sub)}
+.srch-jm mark{background:var(--sun-s);color:var(--ink);padding:0 1px}
+.srch-hist{max-width:780px;margin-bottom:30px}
+.srch-hl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.srch-hc{padding:3px 12px;border-radius:999px;border:1.5px solid;font:inherit;font-size:14px;font-weight:700;line-height:1.6;cursor:pointer}
+.srch-hc span[lang=en]{font-family:var(--en)}
+.srch-hc.in{background:var(--leaf-s);border-color:var(--leaf);color:var(--leaf-d)}
+.srch-hc.out{background:var(--card2);border-color:var(--line2);color:var(--sub)}
+.linkish{background:none;border:none;padding:0;color:var(--sky-d);text-decoration:underline;cursor:pointer;font:inherit}
+.pill-base{background:var(--card2);color:var(--sub);border:1px solid var(--line2)}
+/* ホームの検索 */
+.hsrch{padding:18px 22px;margin:0 0 34px}
+.hsrch-t{display:flex;align-items:center;gap:8px;font-size:18px;margin:0 0 10px}
+.hsrch-t .srch-ic{width:22px;height:22px}
+.hsrch-p{margin:8px 0 0}
+@media (max-width:720px){
+  .srch-wrap{padding:12px}
+  .srch-box{gap:8px}
+  .srch-box input{font-size:16px;padding:9px 14px}
+  .srch-box .btn{padding:9px 16px}
+  .srch-card{padding:16px 14px}
+  .srch-w{font-size:27px}
+  .hsrch{padding:14px}
+}
 
 /* ---------- 試験対策 ---------- */
 .shk-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;max-width:980px}

@@ -56,6 +56,7 @@ const Store = {
     d.set = Object.assign({ accent: 'us', rate: 1, hover: true }, d.set || {});
     d.gram = d.gram || {};   // 文法単元ID -> 学習済みの印
     d.vq = d.vq || {};       // 単語4択：見出し語 -> {n:回数, c:正解数, s:連続正解, last:正誤, t:時刻}
+    d.srch = Array.isArray(d.srch) ? d.srch : [];   // 単語検索の履歴：[{q:語, f:収録なら1, t:時刻}]（新しい順）
     return d;
   },
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch (e) { /* 保存できない環境でも動かす */ } }
@@ -370,17 +371,20 @@ function entryHTML(key, surface, idiomKey) {
     </div></div>
     <div class="pop-ipa" data-ipa="${esc(key)}">${e.ipa ? '<span class="ipa">/' + esc(e.ipa) + '/</span>' : ''}</div>
     <div class="pop-ja"><span class="pos">${esc(POS[e.p] || e.p || '')}</span>${esc(e.ja)}</div>`;
+  return h + entryAlerts(key);
+}
+// 発音とつづりの注意（ポップアップと検索結果で共通）。links：紛らわしい語の解説ページへのリンクを付ける
+function entryAlerts(key, links) {
+  let h = '';
   if (HETERO[key]) h += `<div class="alert alert-sun"><b>品詞で発音が変わる語</b>${esc(HETERO[key])}<br><small>単語だけの音声は片方の読みしか流れません。文ごと聞いて確かめてください。</small></div>`;
   if (TRAPS[key]) h += `<div class="alert alert-coral"><b>カタカナ発音の罠</b>${esc(TRAPS[key])}</div>`;
   const groups = CONF_IDX[key] || [];
   groups.forEach(gi => {
     const g = CONF[gi];
-    const others = g.g.map((w, i) => ({ w, m: g.m[i] })).filter(x => x.w.toLowerCase() !== key);
     const d = diffGroup(g.g);
     h += `<div class="alert alert-grape"><b>混同注意</b>
       <div class="cmp">${g.g.map((w, i) => `<span class="cmp-w ${w.toLowerCase() === key ? 'me' : ''}">${d[i]}</span><span class="cmp-m">${esc(g.m[i])}</span>`).join('')}</div>
-      <small>${esc(g.tip)}</small></div>`;
-    void others;
+      <small>${esc(g.tip)}</small>${links ? `<a class="cg-more" href="${cfUrl(g)}">この組の例文と見分けるコツを見る →</a>` : ''}</div>`;
   });
   if (!groups.length) {
     const nm = nearMiss(key);
@@ -520,6 +524,7 @@ function route() {
   const h = location.hash.replace(/^#\/?/, '') || 'home';
   const [name, arg] = h.split('/');
   $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.r === name));
+  $$('.srch-btn').forEach(a => a.classList.toggle('on', name === 'search'));
   (routes[name] || routes.home)(arg);
   updateBadges();
   window.scrollTo(0, 0);
@@ -564,6 +569,12 @@ routes.home = () => {
     <a class="stat stat-link" href="#words"><span class="stat-n">${dueWords().length}</span><span class="stat-l">今日の単語復習</span></a>
   </section>
 
+  <section class="hsrch card">
+    <h2 class="hsrch-t"><span aria-hidden="true">${SRCH_ICON}</span>分からない単語を調べる</h2>
+    ${srchFormHTML('', 'hsrch')}
+    <p class="muted small hsrch-p">このサイトに載っている語なら、意味・発音・例文と「このサイトのどこで出会えるか」を表示します。載っていない語なら、外部の辞書を案内します。</p>
+  </section>
+
   <section class="modes">
     <a class="mode card mode-hot" href="#vocab"><span class="mode-ic">⚡</span><h2>単語4択</h2><p>英検2級・準1級・1級・熟語の${Object.values(vLists()).reduce((s, a) => s + a.length, 0).toLocaleString()}語を4択で。答えるたびに発音（米・英）と例文（和訳・音声つき）を確認でき、間違えた語は単語帳で復習できます。</p></a>
     <a class="mode card" href="#cloze"><span class="mode-ic">✏️</span><h2>穴埋め問題</h2><p>語彙・熟語・文法・紛らわしい語の4分野 ${cz.length}問。選択肢すべての意味と、ほかの選択肢が「なぜ違うか」まで解説します。</p></a>
@@ -572,7 +583,7 @@ routes.home = () => {
     <a class="mode card" href="#confuse"><span class="mode-ic">🔍</span><h2>紛らわしい語ドリル</h2><p>conform / confirm のような一文字違い・似た意味の語 ${CONF.length}組。違う文字に色がつくので、目で見て区別できます。</p></a>
     <a class="mode card" href="#words"><span class="mode-ic">⭐</span><h2>単語帳と復習</h2><p>☆で入れた語と、間違えた問題の語を、忘れかけた頃に出し直します（間隔反復）。 <span class="badge" data-due hidden></span></p></a>
     <a class="mode card" href="/eigo/maekara/"><span class="mode-ic">🎬</span><h2>動画：前から読む4ステップ</h2><p>返り読みのクセを直す約17分の解説動画。スラッシュ・ツッコミ・映像化・音読の4ステップと、単語は分かるのに意味がズレる原因TOP4を、練習問題つきで。</p></a>
-    <a class="mode card" href="/eigo/listen/"><span class="mode-ic">🎧</span><h2>聞き流しリスニング</h2><p>英検2級の単語・熟語と長文を、英語 → 日本語 → 英語の順に耳で覚える音声（全23本・約11時間半）。単語は例文つきと例文なしの2種類。ジョギングや通勤中に、再生を押すだけで聞き続けられます。</p></a>
+    <a class="mode card" href="/eigo/listen/"><span class="mode-ic">🎧</span><h2>聞き流しリスニング</h2><p>英検2級・準1級の単語と、熟語・長文を、英語 → 日本語 → 英語の順に耳で覚える音声（全31本・約16時間半）。単語は例文つきと例文なしの2種類。ジョギングや通勤中に、再生を押すだけで聞き続けられます。</p></a>
   </section>
 
   <section class="features">
@@ -592,6 +603,7 @@ routes.home = () => {
     <p class="muted small">※ レベル区分は、英検・TOEICの公開情報をもとに当サイトが判断した目安です。各試験の公式問題ではありません。文法解説の演習（${GQ.length}問）は土台づくりが目的のため、この比率には含めていません。</p>
     <div class="topic-chips">${Object.keys(TOPICS).filter(t => topicCount[t]).map(t => `${topicPill(t)}<small>${topicCount[t]}</small>`).join(' ')}</div>
   </section>`;
+  srchBind('hsrch');
 };
 function wordCount(p) { return p.body.join(' ').split(/\s+/).filter(Boolean).length; }
 
@@ -868,7 +880,7 @@ const VLV = [
 ];
 const VSTAGE = 50;
 const VMODES = { ej: '英語 → 意味', je: '意味 → 英語', li: '聞いて選ぶ' };
-const EX_FILES = ['data/ex-c.js?v=1', 'data/ex-b.js?v=1', 'data/ex-a.js?v=1', 'data/ex-p.js?v=2'];
+const EX_FILES = ['data/ex-c.js?v=1', 'data/ex-b.js?v=2', 'data/ex-a.js?v=1', 'data/ex-p.js?v=2'];
 let VLIST = null;
 let vq = null;   // いま解いているセット
 function vLists() {
@@ -1625,6 +1637,304 @@ function renderReview() {
   }));
 }
 
+/* ---------------- 単語検索 ----------------
+   収録語なら、意味・発音・例文と「このサイトのどこで出会えるか」を出す（覚えきれていない語＝勉強不足に気づくため）。
+   収録外の語なら、外部の辞書を案内する（このサイトの外に広がる英語の世界に触れていると気づくため）。
+   調べた語は URL に載せない（アクセス解析などへ送られないように）。ページの中の変数と、ブラウザの履歴の状態（history.state）にだけ持つ。 */
+const SRCH_ICON = '<svg class="srch-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 21 21"/></svg>';
+const SRCH_MAX = 30;   // 履歴に残す件数
+const SRCH_JA_MAX = 60;   // 日本語で調べたときに並べる件数
+const isJa = s => /[぀-ヿ㐀-鿿豈-﫿]/.test(s);
+// 全角の英字・空白は半角に。前後の引用符・句読点は外す
+const normQ = s => String(s || '').normalize('NFKC').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim()
+  .replace(/^["'“”「『(\[]+|["'“”」』)\].,!?;:。、]+$/g, '').trim();
+const SRCH_MSG = {
+  new: '収録語＝このサイトで覚えられた語です。分からなかったなら、それは<b>勉強不足のサイン</b>。まだ単語4択で出会っていない語なので、ここで出会えたのを一歩目にしましょう。',
+  doing: '収録語＝このサイトで覚えられた語です。単語4択で学習中ですが、分からなかったなら、まだ定着していない<b>勉強不足のサイン</b>。あと一押しです。',
+  known: '収録語＝このサイトで覚えられた語です。単語4択で「覚えた」になっていますが、分からなかったなら<b>記憶が薄れかけています</b>。いまが復習のしどきです。',
+  base: '土台になる語として辞書に収録している基本語です（単語4択・単語一覧の対象外）。分からなかったなら、<b>基礎を見直すチャンス</b>です。'
+};
+const SRCH_HUMBLE = '<div class="humble"><p class="humble-t" lang="en">Stay humble.</p><p>英語のものさしで測れるのは、英検1級レベルまでの、英語のほんの一部です。いま調べたのは、その外に広がる<b>本当の英語の世界</b>の語。知らない語に出会えるのは、世界が広い証拠です。</p></div>';
+
+let VPOS = null;   // 見出し語 -> {lv, i}：単語4択の区分と、その中の並び（0から）
+function vPos(k) {
+  if (!VPOS) { VPOS = Object.create(null); const L = vLists(); Object.keys(L).forEach(lv => L[lv].forEach((w, i) => { VPOS[w] = { lv, i }; })); }
+  return VPOS[k] || null;
+}
+// 聞き流しリスニングの番組に入っている語（検索ページを開いたときに読み込む）
+let LIDX = null, lidxLoading = null;
+function loadListenIdx() {
+  if (!lidxLoading) lidxLoading = new Promise(res => {
+    const s = document.createElement('script'); s.src = 'data/listen-idx.js?v=1'; s.onload = res; s.onerror = res; document.head.appendChild(s);
+  }).then(() => {   // 読み込みに失敗しても、番組の案内なしで動かす
+    LIDX = Object.create(null);
+    (window.EIGO.LISTEN_IDX || []).forEach(f => {
+      let part = 0, end = f.parts[0];
+      f.k.split('|').forEach((k, i) => {
+        while (i >= end && part < f.parts.length - 1) end += f.parts[++part];
+        LIDX[k] = { f, n: i + 1, part: part + 1 };
+      });
+    });
+  });
+  return lidxLoading;
+}
+// 長文の本文と穴埋め問題（正解を入れた文）に出てくる語。ホバー辞書と同じ見つけ方（活用形・熟語も）
+let OCC = null;
+function occIndex() {
+  if (OCC) return OCC;
+  OCC = Object.create(null);
+  const o = k => OCC[k] || (OCC[k] = { ps: [], cz: 0 });
+  const scan = (text, add) => {
+    const toks = []; let m, last = 0;
+    TOKEN_RE.lastIndex = 0;
+    while ((m = TOKEN_RE.exec(text))) { toks.push({ gap: text.slice(last, m.index), w: m[0] }); last = m.index + m[0].length; }
+    const seen = new Set();
+    toks.forEach((t, i) => {
+      if (t.w === '___') return;
+      const idm = matchIdiom(toks, i); if (idm) seen.add(idm.key);
+      const hit = lookup(t.w); if (hit) seen.add(hit.key);
+    });
+    seen.forEach(add);
+  };
+  // 段落の境目を「.」でつなぎ、段落をまたいで熟語と見なさないようにする
+  (E.PASSAGES || []).forEach(p => scan(p.body.join(' . '), k => o(k).ps.push(p.id)));
+  (E.CLOZE || []).forEach(q => scan(q.q.replace('___', q.o[q.a]), k => { o(k).cz++; }));
+  return OCC;
+}
+let SKEYS = null;   // 小文字の見出し語（熟語も）をコード順に並べたもの：前方一致・つづりの近い語の検索に使う
+function srchKeys() { return SKEYS || (SKEYS = Object.keys(DICT).filter(k => k === k.toLowerCase()).sort()); }
+function srchPrefix(q, n) {
+  const keys = srchKeys(); let lo = 0, hi = keys.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (keys[mid] < q) lo = mid + 1; else hi = mid; }
+  const out = [];
+  for (let i = lo; i < keys.length && keys[i].startsWith(q) && out.length < 300; i++) out.push(keys[i]);
+  return out.sort((a, b) => (a === q ? -1 : b === q ? 1 : 0) || a.length - b.length || (a < b ? -1 : 1)).slice(0, n);
+}
+// 編集距離（max を超えたら打ち切り）。隣り合う2文字の入れ替えも1と数える
+function lev(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (prev2 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+      cur.push(v); if (v < low) low = v;
+    }
+    if (low > max) return max + 1;
+    prev2 = prev; prev = cur;
+  }
+  return prev[b.length];
+}
+function srchNear(w) {
+  if (w.length < 3) return [];
+  const max = w.length >= 7 ? 2 : 1;
+  return srchKeys().map(k => [k, k === w ? 9 : lev(w, k, max)]).filter(x => x[1] <= max)
+    .sort((a, b) => a[1] - b[1] || a[0].length - b[0].length || (a[0] < b[0] ? -1 : 1)).slice(0, 6).map(x => x[0]);
+}
+// 英語で調べたとき：見出し語そのもの → 変化形（took → take）→ 熟語の変化形（took off → take off）
+function srchFind(q) {
+  if (DICT[q]) return { key: q, how: 'exact' };   // 大文字の見出し（US など）もそのまま
+  const w = q.toLowerCase();
+  if (DICT[w]) return { key: w, how: 'exact' };
+  const toks = w.match(TOKEN_RE) || [];
+  if (toks.length === 1 && toks[0] === w) { const hit = lookup(q); return hit ? { key: hit.key, how: 'form' } : null; }
+  if (toks.length > 1 && toks.join(' ') === w) {
+    const m = matchIdiom(toks.map(x => ({ gap: ' ', w: x })), 0);
+    if (m && m.len === toks.length) return { key: m.key, how: 'form' };
+  }
+  return null;
+}
+// 日本語で調べたとき：意味に含む語。意味の区切りと一致する語 → 区切りの頭が一致する語 → それ以外、の順。同じなら単語4択の区分順
+function srchJa(q) {
+  const res = [];
+  for (const k in DICT) {
+    const ja = DICT[k].ja; if (!ja.includes(q)) continue;
+    const sg = ja.split(/[・；、，,／（）()]/).map(s => s.trim());
+    const sc = sg.some(s => s === q || s === q + 'する' || s === q + 'な' || s === q + 'の' || s === q + 'に') ? 0 : sg.some(s => s.startsWith(q)) ? 1 : 2;
+    const p = vPos(k);
+    res.push({ k, sc, lv: p ? 'CBAP'.indexOf(p.lv) : 4 });
+  }
+  return res.sort((a, b) => a.sc - b.sc || a.lv - b.lv || DICT[a.k].ja.length - DICT[b.k].ja.length || (a.k < b.k ? -1 : 1)).map(x => x.k);
+}
+function srchLvPill(k) {
+  const p = vPos(k);
+  if (!p) return '<span class="pill pill-base">基本語</span>';
+  const v = VLV.find(x => x.id === p.lv);
+  return `<span class="pill ${v.pill}">${esc(v.short)}</span>`;
+}
+function srchChip(k) {
+  const e = DICT[k];
+  return `<button class="srch-chip" type="button" data-sq="${esc(k)}"><span lang="en">${esc(e.w)}</span><small>${esc(vShort(e))}</small></button>`;
+}
+function srchStatus(k) {
+  const s = Store.d.vq[k], w = Store.d.words[k];
+  const a = !s ? 'まだ出題されていません'
+    : s.s >= 2 ? `覚えた（2回続けて正解）・これまで ${s.n}回中 ${s.c}回正解`
+    : s.last === 0 ? `前回まちがえた・これまで ${s.n}回中 ${s.c}回正解`
+    : `学習中・これまで ${s.n}回中 ${s.c}回正解`;
+  const b = w ? `入っています（次の復習：${w.due <= Date.now() ? '今日' : Math.ceil((w.due - Date.now()) / dayMs) + '日後'}）` : 'まだ入っていません（☆で入れられます）';
+  return { a, b, st: !s ? 'new' : s.s >= 2 ? 'known' : 'doing' };
+}
+// このサイトで出会える場所
+function srchWhere(k) {
+  const items = [], p = vPos(k);
+  const li = (ic, title, body) => items.push(`<li><span class="sw-ic" aria-hidden="true">${ic}</span><div><b>${title}</b>${body}</div></li>`);
+  if (p) {
+    const v = VLV.find(x => x.id === p.lv), L = vLists()[p.lv], st = Math.floor(p.i / VSTAGE), ch = (DICT[k].w[0] || '').toUpperCase();
+    li('📄', `単語一覧（${esc(v.name)}）`, `<span>${(p.i + 1).toLocaleString()}語目／${L.length.toLocaleString()}語（アルファベット順）</span><a href="/eigo/tango/${v.page}/#w-${esc(ch)}">一覧の「${esc(ch)}」の見出しへ →</a>`);
+    li('⚡', `単語4択（${esc(v.short)}）`, `<span>ステージ${st + 1}（${st * VSTAGE + 1}〜${Math.min((st + 1) * VSTAGE, L.length)}語目）</span><button class="btn btn-sun btn-sm" type="button" data-vstart="${esc(k)}">この語を含む${vSet().n}問を解く →</button>`);
+  }
+  const ls = LIDX && LIDX[k];
+  if (ls) li('🎧', '聞き流しリスニング', ls.f.progs.map(([id, name]) => `<a href="/eigo/listen/#${id}-${ls.part}/${ls.n}">${esc(name)} パート${ls.part}・${ls.n}${esc(ls.f.unit)}から聞く →</a>`).join(''));
+  const o = occIndex()[k];
+  if (o && o.ps.length) {
+    const ps = o.ps.map(id => (E.PASSAGES || []).find(x => x.id === id)).filter(Boolean);
+    li('📰', `長文読解（${ps.length}本の本文に登場）`, ps.slice(0, 5).map(x => `<a href="#reading/${esc(x.id)}"><span lang="en">${esc(x.title)}</span>${x.jt ? `<small>${esc(x.jt)}</small>` : ''} →</a>`).join('') + (ps.length > 5 ? `<span>ほか${ps.length - 5}本</span>` : ''));
+  }
+  if (o && o.cz) li('✏️', `穴埋め問題（${o.cz}問の問題文・正解に登場）`, '<a href="#cloze">穴埋め問題へ →</a>');
+  if (TRAPS[k]) li('⚠️', 'カタカナ発音の罠', '<a href="/eigo/tango/katakana/">カタカナ読みで覚えやすい語の一覧へ →</a>');
+  return items;
+}
+function srchExtHTML(q, ja) {
+  const plus = encodeURIComponent(q).replace(/%20/g, '+');
+  const links = [['Weblio英和・和英辞典', 'https://ejje.weblio.jp/content/' + plus], ['英辞郎 on the WEB', 'https://eow.alc.co.jp/search?q=' + plus]];
+  if (!ja) links.push(['Cambridge 英和', 'https://dictionary.cambridge.org/dictionary/english-japanese/' + encodeURIComponent(q.toLowerCase().replace(/ /g, '-'))]);
+  return `<div class="srch-ext"><p class="srch-ext-l">外部の辞書で調べる<small>（別のサイトが新しいタブで開きます）</small></p>
+    <div class="srch-ext-a">${links.map(([t, h]) => `<a class="btn btn-line btn-sm" href="${esc(h)}" target="_blank" rel="noopener noreferrer">${esc(t)} ↗</a>`).join('')}</div></div>`;
+}
+function srchHitHTML(q, hit) {
+  const k = hit.key, e = DICT[k], p = vPos(k), x = exOf(k), stt = p ? srchStatus(k) : null;
+  const where = srchWhere(k), on = !!Store.d.words[k];
+  return `<article class="srch-card card" data-ctx="${x ? esc(x.plain) : ''}">
+    <p class="sv sv-in"><span class="sv-ic" aria-hidden="true">✔</span><b>${p ? '英語のものさしに収録されている語です' : '英語のものさしの辞書に収録されている基本語です'}</b></p>
+    <p class="srch-msg">${p ? SRCH_MSG[stt.st] : SRCH_MSG.base}</p>
+    ${hit.how === 'form' ? `<p class="srch-form">「<span lang="en">${esc(q)}</span>」そのものは見出し語になく、変化形とみなして「<span lang="en">${esc(e.w)}</span>」を表示しています。</p>` : ''}
+    <div class="srch-head"><h2 class="srch-w" lang="en">${esc(e.w)}</h2>${srchLvPill(k)}
+      <div class="srch-btns">${vPlayBtns(k)}<button class="ib ${on ? 'on' : ''}" data-save="${esc(k)}" title="単語帳に入れる">${on ? '★' : '☆'}</button></div></div>
+    ${e.ipa ? `<p class="srch-ipa"><span class="ipa">/${esc(e.ipa)}/</span></p>` : ''}
+    <p class="srch-ja"><span class="pos">${esc(POS[e.p] || e.p || '')}</span>${esc(e.ja)}</p>
+    ${entryAlerts(k, true)}
+    ${exHTML(k)}
+    ${p ? `<h3 class="srch-h3">学習の状況</h3><dl class="srch-st"><dt>単語4択</dt><dd>${esc(stt.a)}</dd><dt>単語帳</dt><dd id="srchWst">${esc(stt.b)}</dd></dl>` : ''}
+    ${where.length ? `<h3 class="srch-h3">このサイトで出会える場所</h3><ul class="srch-where">${where.join('')}</ul>` : ''}
+    ${srchExtHTML(e.w, false)}
+  </article>`;
+}
+function srchMissHTML(q) {
+  const w = q.toLowerCase(), near = srchNear(w), pre = srchPrefix(w, 8).filter(k => !near.includes(k));
+  return `<article class="srch-card card">
+    <p class="sv sv-out"><span class="sv-ic" aria-hidden="true">🌏</span><b>英語のものさしの外の語です</b></p>
+    <p class="srch-msg">「<span lang="en">${esc(q)}</span>」は、このサイトの辞書（${Object.keys(DICT).length.toLocaleString()}語・熟語）に載っていません。</p>
+    ${near.length ? `<div class="srch-near"><p class="srch-near-l">つづりが違うだけかもしれません。もしかして：</p>${near.map(srchChip).join('')}</div>` : ''}
+    ${pre.length ? `<div class="srch-near"><p class="srch-near-l">「<span lang="en">${esc(q)}</span>」で始まる語：</p>${pre.map(srchChip).join('')}</div>` : ''}
+    ${SRCH_HUMBLE}
+    ${srchExtHTML(q, false)}
+  </article>`;
+}
+function srchJaHTML(q) {
+  const r = srchJa(q);
+  if (!r.length) return `<article class="srch-card card">
+    <p class="sv sv-out"><span class="sv-ic" aria-hidden="true">🌏</span><b>英語のものさしの外の意味です</b></p>
+    <p class="srch-msg">意味に「${esc(q)}」を含む語は、このサイトの辞書に載っていません。</p>
+    ${SRCH_HUMBLE}${srchExtHTML(q, true)}</article>`;
+  const hl = s => esc(s).split(esc(q)).join(`<mark>${esc(q)}</mark>`);
+  return `<article class="srch-card card">
+    <p class="sv sv-in"><span class="sv-ic" aria-hidden="true">✔</span><b>意味に「${esc(q)}」を含む語：${r.length.toLocaleString()}件</b></p>
+    <p class="srch-msg">語を押すと、発音・例文と、このサイトで出会える場所が出ます。</p>
+    <ul class="srch-jl">${r.slice(0, SRCH_JA_MAX).map(k => { const e = DICT[k]; return `<li><button type="button" data-sq="${esc(k)}"><span class="srch-jw" lang="en">${esc(e.w)}</span>${srchLvPill(k)}<span class="srch-jm"><span class="pos">${esc(POS[e.p] || e.p || '')}</span>${hl(e.ja)}</span></button></li>`; }).join('')}</ul>
+    ${r.length > SRCH_JA_MAX ? `<p class="muted small">ほか${(r.length - SRCH_JA_MAX).toLocaleString()}件。ことばを足すと絞り込めます。</p>` : ''}
+    ${srchExtHTML(q, true)}</article>`;
+}
+function srchRecord(q, f) {
+  const h = Store.d.srch.filter(x => x.q.toLowerCase() !== q.toLowerCase());
+  h.unshift({ q, f: f ? 1 : 0, t: Date.now() });
+  Store.d.srch = h.slice(0, SRCH_MAX); Store.save();
+}
+function srchHistHTML() {
+  const h = Store.d.srch; if (!h.length) return '';
+  const nIn = h.filter(x => x.f).length;
+  return `<section class="srch-hist"><h2 class="sec-title sm">調べた語の履歴 <small class="muted">収録 ${nIn}・収録外 ${h.length - nIn}</small></h2>
+    <div class="srch-hl">${h.map(x => `<button class="srch-hc ${x.f ? 'in' : 'out'}" type="button" data-sq="${esc(x.q)}" title="${x.f ? '収録語' : '収録外'}"><span lang="${isJa(x.q) ? 'ja' : 'en'}">${esc(x.q)}</span></button>`).join('')}</div>
+    <p class="muted small">緑は収録語、灰色は収録外の語です（新しい順に最大${SRCH_MAX}件）。履歴はこのブラウザの中だけに保存されます。 <button class="linkish" type="button" id="srchClear">履歴を消す</button></p></section>`;
+}
+function srchFormHTML(q, id) {
+  return `<form class="srch-f" id="${id}" role="search" autocomplete="off">
+    <div class="srch-box"><input type="search" name="q" value="${esc(q)}" placeholder="英単語・熟語、または日本語の意味" aria-label="調べたい英単語・熟語、または日本語の意味" enterkeyhint="search" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80">
+      <button class="btn btn-sun" type="submit">検索</button></div>
+    <div class="srch-sug" hidden></div>
+  </form>`;
+}
+function srchBind(id) {
+  const f = $('#' + id); if (!f) return;
+  const inp = f.querySelector('input'), sug = f.querySelector('.srch-sug');
+  f.addEventListener('submit', ev => {
+    ev.preventDefault();
+    const q = normQ(inp.value);
+    if (!q) { inp.focus(); return; }
+    inp.blur();
+    srchGo(q);
+  });
+  // 入力中の候補（前方一致）。日本語の変換中は出さない
+  const upd = () => {
+    const q = normQ(inp.value).toLowerCase(), list = q && !isJa(q) ? srchPrefix(q, 8) : [];
+    sug.hidden = !list.length;
+    sug.innerHTML = list.length ? '<span class="srch-sug-l">候補</span>' + list.map(srchChip).join('') : '';
+  };
+  inp.addEventListener('input', ev => { if (!ev.isComposing) upd(); });
+  inp.addEventListener('compositionend', upd);
+}
+let srchPending = '', srchSeq = 0;
+function srchGo(q) { srchPending = normQ(q); go('#search'); }
+// 候補・履歴・意味の一覧の語を押したら、その語を調べる
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-sq]');
+  if (b) { ev.preventDefault(); srchGo(b.dataset.sq); }
+});
+routes.search = () => {
+  const st = history.state && typeof history.state.sq === 'string' ? history.state.sq : '';
+  const q = srchPending || normQ(st);
+  srchPending = '';
+  const h0 = location.hash, n0 = ++srchSeq;
+  view().innerHTML = `
+  <section class="page-head"><h1>単語検索</h1>
+    <p>分からない語を調べると、<b>英語のものさしに載っている語かどうか</b>が分かります。載っている語なら、意味・発音・例文と、このサイトのどこで出会えるかを表示します。載っていない語なら、外部の辞書を案内します。</p></section>
+  <div class="card srch-wrap">${srchFormHTML(q, 'srchf')}</div>
+  <div class="srch-res" id="srchRes">${q ? '<p class="muted">調べています…</p>' : `<p class="srch-hint muted">英単語・熟語（変化形でも：<button class="linkish" type="button" data-sq="took off">took off</button>）、または日本語の意味（<button class="linkish" type="button" data-sq="緩和">緩和</button>）で調べられます。例：<button class="linkish" type="button" data-sq="mitigate">mitigate</button>・<button class="linkish" type="button" data-sq="serendipity">serendipity</button></p>`}</div>
+  <div id="srchHist"></div>`;
+  srchBind('srchf');
+  const done = () => {
+    $('#srchHist').innerHTML = srchHistHTML();
+    const c = $('#srchClear');
+    if (c) c.addEventListener('click', () => {
+      if (!confirm('検索の履歴をすべて消します。よろしいですか？')) return;
+      Store.d.srch = []; Store.save(); $('#srchHist').innerHTML = ''; toast('検索の履歴を消しました');
+    });
+  };
+  if (!q) { $('#srchf input').focus(); done(); return; }
+  Promise.all([loadEx(), loadListenIdx()]).then(() => {
+    if (location.hash !== h0 || n0 !== srchSeq || !$('#srchRes')) return;   // 待つあいだに別のページ・別の語へ移っていたら何もしない
+    // この履歴の項目に語を覚えておく（戻る・進むで戻ってきたときに同じ結果を出すため。URL は変えない）
+    try { history.replaceState({ sq: q }, ''); } catch (e) { /* 使えない環境では覚えない */ }
+    let html, f;
+    if (isJa(q)) { html = srchJaHTML(q); f = /sv-in/.test(html); }
+    else { const hit = srchFind(q); html = hit ? srchHitHTML(q, hit) : srchMissHTML(q); f = !!hit; }
+    $('#srchRes').innerHTML = html;
+    srchRecord(q, f);
+    done();
+    $$('#srchRes [data-vstart]').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.vstart, p = vPos(k); if (!p) return;
+      const st = Math.floor(p.i / VSTAGE), n = vSet().n;
+      vStart(p.lv, 'stage', st, shuffle([k].concat(vPick(vSource(p.lv, 'stage', st).filter(x => x !== k), n - 1))));
+    }));
+    // ☆を押したら「単語帳」の行も書き換える（☆の切り替えは共通の処理が先に行う）
+    $('#srchRes').addEventListener('click', ev => {
+      const s = ev.target.closest('[data-save]'); if (!s) return;
+      setTimeout(() => { const el = $('#srchWst'); if (el) el.textContent = srchStatus(s.dataset.save).b; }, 0);
+    });
+  });
+};
+
 /* ---------------- 学習記録 ---------------- */
 routes.stats = () => {
   const cz = E.CLOZE || [];
@@ -1648,7 +1958,7 @@ routes.stats = () => {
   <div class="card st-card"><h2 class="sec-title sm">長文の記録</h2>${reads.length ? `<table class="rtable"><tbody>${reads.map(([id, r]) => { const p = (E.PASSAGES || []).find(x => x.id === id); return p ? `<tr><td><a href="#reading/${id}">${esc(p.title)}</a></td><td>${r.score}/${r.total}</td><td>${r.wpm ? r.wpm + '語/分' : ''}</td></tr>` : ''; }).join('')}</tbody></table>` : '<p class="muted">まだありません。</p>'}</div>
   <p class="center"><button class="btn btn-line btn-sm" id="reset">学習記録をすべて消す</button></p>`;
   $('#reset').addEventListener('click', () => {
-    if (!confirm('学習記録・単語帳をすべて消去します。元に戻せません。よろしいですか？')) return;
+    if (!confirm('学習記録・単語帳・検索の履歴をすべて消去します。元に戻せません。よろしいですか？')) return;
     const s = Store.d.set; localStorage.removeItem(KEY); Store.load(); Store.d.set = s; Store.save(); routes.stats(); toast('学習記録を消去しました');
   });
 };
