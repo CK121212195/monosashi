@@ -11,7 +11,6 @@
 <meta property="og:image" content="https://kazumono.com/assets/ogp.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -20,7 +19,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<!-- === SEO & OGP (Twitterカード) === -->
+<!-- === SEO & OGP === -->
 <title>損益分岐点のものさし｜損益分岐点シミュレーター・限界利益を動かして計算する</title>
 <meta name="description" content="商品を売るたびにブロックが育つ！ゲーム感覚で損益分岐点や限界利益を学べるシミュレーター。">
 <link rel="icon" href="favicon.png" type="image/png">
@@ -28,7 +27,6 @@
 <meta property="og:title" content="損益分岐点のものさし｜動かして覚える会計">
 <meta property="og:description" content="落ちてくる取引を置くだけ。遊ぶうちに、会計が体に入るシミュレーター。">
 <!-- GitHubにアップするだけで済むように画像ファイル名を指定 --> 
-<meta name="twitter:card" content="summary_large_image">
 
 <!-- === Google Analytics === -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-BETYS4R53Y"></script>
@@ -92,10 +90,6 @@
   .btn-sub { background: var(--bg); border: 2px solid var(--border-strong); padding: 10px 24px; border-radius: var(--r-full); font-weight: bold; cursor: pointer; font-size: 1rem; }
   .btn-sub:hover { background: var(--border-strong); color: var(--card); }
   
-  /* Twitter(X) ボタン */
-  .btn-tweet { display: inline-flex; align-items: center; gap: 8px; background: #000000; color: #ffffff; border: none; border-radius: var(--r-full); padding: 10px 24px; font-weight: bold; text-decoration: none; font-size: 0.95rem; margin-top: 16px; transition: transform 0.1s; }
-  .btn-tweet:hover { transform: scale(1.05); color: #ffffff; }
-
   /* ダッシュボード */
   .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-bottom: 40px;}
   .card { background: var(--card); border: 2px solid var(--border-strong); border-radius: var(--r-md); padding: 20px; }
@@ -253,13 +247,6 @@ input,select,textarea,button{font-weight:600}
       <button class="btn-sub" onclick="changeSales(10)">+10</button>
       <button class="btn-sub" onclick="resetSales()" style="border-color:var(--text-secondary); color:var(--text-secondary);" data-i18n="btn_reset">最初から</button>
     </div>
-    
-    <!-- 𝕏 Share Button -->
-    <br>
-    <a href="#" id="btn-tweet" class="btn-tweet" target="_blank" rel="noopener noreferrer">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-      <span data-i18n="btn_share">結果をポストする</span>
-    </a>
   </div>
 
   <div class="dashboard-grid">
@@ -505,7 +492,7 @@ input,select,textarea,button{font-weight:600}
     ja: {
       title: "「限界利益」を見極めろ！", adv_title: "📊 経営アドバイス (リアルタイム分析)",
       howto_title: "🎮 遊び方 ＆ 学べること", howto_desc: "読むだけの教材やフラッシュカードではありません。下の「商品を売る」ボタンを押すと、取引がブロックとして積み上がります。<br>落ちモノパズルのように<strong>「固定費の壁」を越え、「限界利益」が利益へと変わる瞬間</strong>を指先で体感してください。<br>※ 用語が分からないときは、点線のテキストやブロックにカーソルを合わせると解説が表示されます！",
-      btn_sell: "商品を1つ売る 🎯", current_sales: "現在販売数:", unit: "個", btn_reset: "最初から", btn_share: "結果をポストする",
+      btn_sell: "商品を1つ売る 🎯", current_sales: "現在販売数:", unit: "個", btn_reset: "最初から",
       setting_title: "パラメータ設定", cheat_btn: "数式と具体例 📖", price: "単価", vc: "変動費(1個)", fc: "固定費(全体)", target: "目標利益",
       kpi_title: "経営分析指標", kpi_cm: "限界利益(1個)", kpi_bep_rev: "損益分岐点売上", kpi_cmr: "限界利益率", kpi_bepr: "損益分岐点比率",
       kpi_vcr: "変動費率", kpi_fcr: "固定費率", kpi_cogsr: "原価率", kpi_mos: "安全余裕率",
@@ -525,7 +512,7 @@ input,select,textarea,button{font-weight:600}
     en: {
       title: "Identify the Marginal Profit!", adv_title: "📊 Management Advice",
       howto_title: "🎮 How to Play & Learn", howto_desc: "It's not just reading! Click 'Sell 1 Item' to stack transaction blocks.<br>Feel the moment when the <strong>'Fixed Cost Wall'</strong> is breached and <strong>'Contribution Margin'</strong> turns into Profit!<br>*Hover over dotted texts or blocks for definitions.",
-      btn_sell: "Sell 1 Item 🎯", current_sales: "Current Sales:", unit: "units", btn_reset: "Reset", btn_share: "Share Result",
+      btn_sell: "Sell 1 Item 🎯", current_sales: "Current Sales:", unit: "units", btn_reset: "Reset",
       setting_title: "Parameters", cheat_btn: "Formulas & Examples 📖", price: "Unit Price", vc: "Var.Cost", fc: "Fixed Cost", target: "Target Profit",
       kpi_title: "KPIs", kpi_cm: "Unit Cont.Margin", kpi_bep_rev: "Break-Even Sales", kpi_cmr: "CM Ratio", kpi_bepr: "BEP Ratio",
       kpi_vcr: "Var.Cost Ratio", kpi_fcr: "Fixed Cost Ratio", kpi_cogsr: "COGS Ratio", kpi_mos: "Margin of Safety",
@@ -590,8 +577,6 @@ input,select,textarea,button{font-weight:600}
   function updateAll() {
     document.getElementById('disp-sales').innerText = sales.toLocaleString();
     
-    const currentUrl = window.location.href;
-
     const price = parseFloat(document.getElementById('inp-price').value) || 0;
     const vc = parseFloat(document.getElementById('inp-vc').value) || 0;
     const fc = parseFloat(document.getElementById('inp-fc').value) || 0;
@@ -612,25 +597,18 @@ input,select,textarea,button{font-weight:600}
     const bepRatio = rev > 0 ? bepRev / rev : 0; 
     const mos = rev > 0 ? ((rev - bepRev) / rev) : 0; 
 
-    // --- AI経営アドバイス & Twitterシェア ---
+    // --- AI経営アドバイス ---
     const advList = document.getElementById('advice-list');
     let advices = [];
-    let tweetText = "";
 
     if (cm <= 0) {
       advices.push(`<span style="color:#dc2626">致命的です！単価(${fmt(price)})より変動費(${fmt(vc)})が高いため、売れば売るほど赤字が拡大します。</span>`);
-      tweetText = lang === 'ja' 
-        ? `単価${fmt(price)}、変動費${fmt(vc)}のビジネスをシミュレーション中…売るほど赤字になる危険な状態です😱`
-        : `Simulating Price ${fmt(price)} / VC ${fmt(vc)}. Losing money on every sale!😱`;
     } else {
       if (profit < 0) {
         const shortage = bepVol - sales;
         advices.push(`現在 ${hl("赤字")} です。黒字化（損益分岐点）まで、あと ${hl(shortage + " 個")} の販売が必要です。`);
         const fcCutNeed = fc - (cm * sales);
         if(fcCutNeed > 0) advices.push(`現在の販売数のまま黒字化したい場合、固定費をあと ${hl(fmt(fcCutNeed))} 削減する必要があります。`);
-        tweetText = lang === 'ja' 
-          ? `単価${fmt(price)}、変動費${fmt(vc)}でシミュレーション中！損益分岐点まであと${shortage}個！`
-          : `Simulating! Need ${shortage} more sales to Break-Even!`;
       } else if (profit >= 0 && profit < target) {
         const targetVol = Math.ceil((fc + target) / cm);
         const shortage = targetVol - sales;
@@ -638,22 +616,12 @@ input,select,textarea,button{font-weight:600}
         advices.push(`目標利益（${fmt(target)}）達成には、あと ${hl(shortage + " 個")} 販売する必要があります。`);
         const fcCutNeed = fc - ((cm * sales) - target);
         if(fcCutNeed > 0 && fcCutNeed <= fc) advices.push(`または、現在の販売数のまま固定費を ${hl(fmt(fcCutNeed))} 削減できれば目標到達します。`);
-        tweetText = lang === 'ja' 
-          ? `損益分岐点を突破！ここからは限界利益(${fmt(cm)})がすべて利益になる無双状態です！`
-          : `Breached the Break-Even Point! Contribution Margin is now pure profit!`;
       } else {
         advices.push(`🎉 目標利益（${fmt(target)}）を見事 ${hl("達成")} しました！経営は極めて順調です。`);
         advices.push(`安全余裕率が ${hl((mos * 100).toFixed(1) + "%")} あります。売上がこの割合だけ落ち込んでも赤字になりません。`);
-        tweetText = lang === 'ja'
-          ? `目標利益達成！現在利益${fmt(profit)}！限界利益で稼ぐ感覚が最高に気持ちいい！`
-          : `Profitable! Current profit: ${fmt(profit)}! Scaling with CM feels great!`;
       }
     }
     advList.innerHTML = advices.map(a => `<li>${a}</li>`).join('');
-
-    const hashtags = lang === 'ja' ? '損益分岐点,会計ゲーム,シミュレーター' : 'BreakEven,AccountingGame,Simulator';
-    const twUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText + '\n\n')}&url=${encodeURIComponent(currentUrl)}&hashtags=${hashtags}`;
-    document.getElementById('btn-tweet').href = twUrl;
 
     // --- KPI ---
     document.getElementById('kpi-cm').innerText = fmt(cm);
