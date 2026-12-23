@@ -631,6 +631,11 @@ legend{font-weight:900;font-size:14px;margin-bottom:8px}
 .glv-route{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 2px;font-size:14px}
 /* 単語4択 */
 .mode-hot{background:linear-gradient(160deg,#FFF6D6,#fff 60%);border-color:#F5D77A}
+/* 特設ページへの、横いっぱいの入口 */
+.mode-wide{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;column-gap:20px;align-items:center}
+.mode-wide .mode-ic{grid-row:span 2;font-size:44px;line-height:1}
+.mode-wide h2{margin:0 0 4px}
+@media (max-width:720px){.mode-wide{display:block}.mode-wide .mode-ic{font-size:28px;line-height:inherit}.mode-wide h2{margin:8px 0 6px}}
 .vlv-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin:4px 0 14px;max-width:860px}
 .vlv{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 10px;padding:16px 18px;text-decoration:none;color:var(--ink);transition:transform .15s,box-shadow .15s}
 .vlv:hover{transform:translateY(-2px);box-shadow:var(--shadow-l)}
