@@ -23,6 +23,80 @@ const T = Object.create(null);
 TERMS.forEach(t => { T[t.w.toLowerCase()] = t; });
 const term = k => T[String(k).toLowerCase()];
 const plain = s => s.replace(/\*\*/g, '');
+
+/* ---------------- 単語と言い回し（words.js） ----------------
+   用語集の310語のほかに、ページに出てくる単語と言い回しも引けるようにする。
+   WD：見出し → {w, p:品詞, ja, ipa, x:例文, au:音声の名前}　　PH：最初の語 → 言い回しの一覧（長い順） */
+const WD = Object.create(null), PH = Object.create(null);
+const SENT = (window.EIGO && EIGO.UGSENT || '').trim().split('\n').map(l => l.split('|'));
+const lowKey = s => s.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
+// 変化形の、もとの形の候補（近いものから順）
+function forms(w) {
+  const c = [w], add = x => { if (x.length > 1 && c.indexOf(x) < 0) c.push(x); }, cut = n => w.slice(0, -n);
+  if (w.endsWith("'s")) add(cut(2));
+  if (w.endsWith('ies')) add(cut(3) + 'y');
+  if (w.endsWith('s') && !w.endsWith('ss')) add(cut(1));
+  if (w.endsWith('es')) add(cut(2));
+  if (w.endsWith('ied')) add(cut(3) + 'y');
+  if (w.endsWith('ed')) { add(cut(1)); add(cut(2)); if (/(.)\1ed$/.test(w)) add(cut(3)); }
+  if (w.endsWith('ing')) { add(cut(3) + 'e'); add(cut(3)); if (/(.)\1ing$/.test(w)) add(cut(4)); }
+  if (w.endsWith('er')) { add(cut(1)); add(cut(2)); if (/(.)\1er$/.test(w)) add(cut(3)); }
+  if (w.endsWith('est')) { add(cut(2)); add(cut(3)); }
+  if (w.endsWith('ly')) add(cut(2));
+  return c;
+}
+const wordsOf = s => lowKey(s).split(/,\s*|[\s-]+/).filter(Boolean);
+(function () {
+  (window.EIGO && EIGO.UGWORDS || '').trim().split('\n').forEach(l => {
+    const a = l.split('|'); if (!a[0]) return;
+    if (a[1] === '=') { WD[a[0]] = { to: a[2] }; return; }                    // 別のつづり → 見出し
+    WD[/[A-Z]{2}|^[A-Z]$|\d/.test(a[0]) ? a[0] : lowKey(a[0])] = { w: a[0], p: a[1], ja: a[2], ipa: a[3], x: a[4] || '', au: a[5] ? a[0] + ' (' + a[1] + ')' : a[0] };
+  });
+  const put = (w, k) => { const ws = wordsOf(w); if (ws.length < 2) return; const gap = lowKey(w).split(/[^\s,-]+/).slice(1, -1); (PH[ws[0]] = PH[ws[0]] || []).push({ ws, gap, k }); };
+  TERMS.forEach(t => put(t.w, t.w.toLowerCase()));
+  Object.keys(WD).forEach(k => put(k, WD[k].to || k));
+  Object.keys(PH).forEach(k => PH[k].sort((a, b) => b.ws.length - a.ws.length));
+})();
+const entry = k => T[k] || WD[k] || T[lowKey(k)] || WD[lowKey(k)] || null;
+function lookWord(raw) {
+  if (WD[raw] && raw !== raw.toLowerCase()) return WD[raw].to || raw;         // AI、BEAT のような、大文字のつづりの見出し
+  if (/^[A-Z&]{2,}s$/.test(raw) && WD[raw.slice(0, -1)]) return raw.slice(0, -1);   // IDMs、OEMs
+  const f = forms(lowKey(raw));
+  for (let i = 0; i < f.length; i++) { if (T[f[i]]) return f[i]; if (WD[f[i]]) return WD[f[i]].to || f[i]; }
+  return null;
+}
+const same = (a, b) => a === b || forms(a).indexOf(b) >= 0 || forms(b).indexOf(a) >= 0;
+const TOK = /U\.S\.|\d+-[KQ]\b|Q[1-4]\b|(?:US|J)-GAAP|(?:PP|SG|MD|[RQ])&[A-Z]\b|\bp\.(?=\s?\d)|[A-Za-z]+(?:['’][A-Za-z]+)*/g;
+// 文字列の中の、引ける単語と言い回しの位置：[{s:始め, e:終わり, k:見出し}]
+const unitMemo = new Map();
+function units(text, skip) {                                                   // skip：この見出しだけは使わない（言い回しを、ばらばらの語に分けるとき）
+  if (!skip && unitMemo.has(text)) return unitMemo.get(text);
+  const tk = [], out = []; let m; TOK.lastIndex = 0;
+  while ((m = TOK.exec(text))) tk.push({ s: m.index, e: m.index + m[0].length, w: m[0], l: lowKey(m[0]) });
+  for (let i = 0; i < tk.length; i++) {
+    let hit = null, best = -1;
+    const heads = forms(tk[i].l);
+    for (let h = 0; h < heads.length; h++) for (const p of PH[heads[h]] || []) {
+      if (i + p.ws.length > tk.length || p.k === skip) continue;
+      let ok = true, pt = p.ws[0] === tk[i].l ? 1 : 0;
+      for (let k = 1; k < p.ws.length && ok; k++) {
+        const gap = text.slice(tk[i + k - 1].e, tk[i + k].s), g = p.gap[k - 1];
+        ok = same(tk[i + k].l, p.ws[k]) && (/^(?:[\s\u00a0]+|-)$/.test(gap) || (g.indexOf(',') >= 0 && /^,\s*$/.test(gap)));
+        pt += (tk[i + k].l === p.ws[k] ? 1 : 0) + ((g === '-') === (gap === '-') ? .5 : 0);
+      }
+      if (ok && (!hit || p.ws.length > hit.ws.length || (p.ws.length === hit.ws.length && pt > best))) { hit = p; best = pt; }
+    }
+    if (hit) { out.push({ s: tk[i].s, e: tk[i + hit.ws.length - 1].e, k: hit.k }); i += hit.ws.length - 1; continue; }
+    const w = tk[i].w, pre = text[tk[i].s - 1] || '';
+    if (/\d/.test(pre) && w !== 'M') continue;                                 // 1A、48D などの英字
+    if (w.length === 1 && w !== 'M' && !(w === 'a' ? /^$|[\s“"(（]/.test(pre) && /^(?:\s|$)/.test(text.slice(tk[i].e)) : /^[AI]$/.test(w) && /^\s+[a-z]/.test(text.slice(tk[i].e)))) continue;
+    if (w === 'M' && !/\d/.test(pre)) continue;
+    const k = lookWord(w); if (k) out.push({ s: tk[i].s, e: tk[i].e, k });
+  }
+  if (!skip) unitMemo.set(text, out);
+  return out;
+}
+/* 単語と言い回し：ここまで */
 const hl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<span class="hl">$1</span>');
 
 /* ---------------- 保存 ---------------- */
@@ -40,11 +114,11 @@ function countAnswer() {
   const k = dayKey(new Date()); a.days[k] = (a.days[k] || 0) + 1; write(APP, a);
 }
 const accent = () => { const s = read(APP).set; return s && s.accent === 'uk' ? 'uk' : 'us'; };
-const inBook = w => { const a = read(APP).words; return !!(a && a[w.toLowerCase()]); };
+const inBook = w => { const a = read(APP).words; return !!(a && a[normText(w).toLowerCase()]); };
 function toggleBook(w) {
-  const t = term(w); if (!t) return false;
+  const t = info(w); if (!t) return false;
   const a = read(APP); a.words = a.words || {};
-  const k = t.w.toLowerCase();
+  const k = normText(t.w).toLowerCase();
   if (a.words[k]) delete a.words[k];
   else a.words[k] = { box: 0, due: Date.now(), ctx: plain(t.ex), added: Date.now(), s: 'usgaap' };
   write(APP, a);
@@ -54,7 +128,8 @@ function toggleBook(w) {
 /* ---------------- 音声 ---------------- */
 function normText(t) { return String(t).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim(); }
 function audioHash(t) { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); }
-const srcWord = (w, ac) => '/eigo/audio/w/' + (ac || accent()) + '/' + audioHash(normText(w).toLowerCase()) + '.mp3';
+const AUX = window.EIGO && EIGO.UGAUDIO || {};                                 // 名詞と動詞で読みがちがう用語の、音声の名前
+const srcWord = (w, ac) => '/eigo/audio/w/' + (ac || accent()) + '/' + audioHash(normText(AUX[w] || w).toLowerCase()) + '.mp3';
 const srcSent = s => '/eigo/audio/s/us/' + audioHash(normText(s)) + '.mp3';
 const Snd = {
   a: null, btn: null,
@@ -73,7 +148,7 @@ const Snd = {
   }
 };
 const sayBtn = (s, label) => `<button class="ib sm" type="button" data-say="${esc(s)}" aria-label="${esc(label || '文を聞く')}">🔊</button>`;
-const wordBtn = (w, ac) => `<button class="ib sm" type="button" data-word="${esc(w)}"${ac ? ` data-ac="${ac}"` : ''} aria-label="${esc(w)} の発音を聞く${ac ? (ac === 'uk' ? '（英音）' : '（米音）') : ''}">🔊${ac ? `<small>${ac === 'uk' ? '英' : '米'}</small>` : ''}</button>`;
+const wordBtn = (w, ac, label) => `<button class="ib sm" type="button" data-word="${esc(w)}"${ac ? ` data-ac="${ac}"` : ''} aria-label="${esc(label || w)} の発音を聞く${ac ? (ac === 'uk' ? '（英音）' : '（米音）') : ''}">🔊${ac ? `<small>${ac === 'uk' ? '英' : '米'}</small>` : ''}</button>`;
 const starBtn = w => { const on = inBook(w); return `<button class="ib sm${on ? ' on' : ''}" type="button" data-star="${esc(w)}" aria-pressed="${on}" aria-label="${esc(w)} を単語帳に入れる">${on ? '★' : '☆'}</button>`; };
 
 let toastT = 0;
@@ -82,35 +157,145 @@ function toast(m) {
   t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200);
 }
 
-/* ---------------- 用語のふきだし ---------------- */
-const pop = d.createElement('div');
-pop.className = 'pop tpop'; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', '用語の説明');
-d.body.appendChild(pop);
-let popFor = null;
-function hidePop() { if (popFor) popFor.classList.remove('act'); popFor = null; pop.hidden = true; }
-function showPop(btn, w) {
-  const t = term(w); if (!t) return;
-  if (popFor === btn) { hidePop(); return; }
-  hidePop(); popFor = btn; btn.classList.add('act');
+/* ---------------- ふきだし ----------------
+   PCでは、英語にカーソルを合わせるだけで、発音・意味・例文が出る（スマホでは、押すと出る）。
+   点線の用語だけでなく、本文・図・表・例文のどの英語でも同じ。ページの中身は書き換えず、
+   カーソルの下にある文字を調べて、その単語や言い回しを引く */
+const POS = { n: '名', v: '動', adj: '形', adv: '副', prep: '前', conj: '接', pron: '代', det: '限', aux: '助', phr: '句', num: '数', pn: '固', int: '間' };
+// 見出しを引いて、ふきだしに出す中身にする
+function info(w) {
+  const k = T[w] || WD[w] ? w : T[lowKey(w)] || WD[lowKey(w)] ? lowKey(w) : lookWord(w), t = T[k];
+  if (t) return { k, w: t.w, ipa: t.ipa, ja: t.ja, side: t.side, note: t.note, ex: t.ex, exja: t.exja, au: t.w };
+  let e = WD[k]; if (e && e.to) return info(e.to);
+  if (!e) return null;
+  const x = !e.x ? null : e.x[0] === 't' ? [plain(TERMS[+e.x.slice(1)].ex), TERMS[+e.x.slice(1)].exja] : SENT[+e.x];
+  return { k, w: e.w, p: e.p, ipa: e.ipa, ja: e.ja, ex: x ? markIn(x[0], k) : '', exja: x ? x[1] : '', au: e.au };
+}
+// 例文の中の、その語のところに印（**）をつける
+function markIn(en, k) {
+  let u = units(en).find(x => x.k === k), m;
+  if (!u) { TOK.lastIndex = 0; while ((m = TOK.exec(en))) if (lookWord(m[0]) === k) { u = { s: m.index, e: m.index + m[0].length }; break; } }
+  return u ? en.slice(0, u.s) + '**' + en.slice(u.s, u.e) + '**' + en.slice(u.e) : en;
+}
+// 語のつくり：2語以上の用語や言い回しを、ばらばらの語の意味で見せる
+const MINOR = /^(?:an?|the|of|and|or|for|to|in|on|at|by|with|from|as|per|is|are|be|do|we|me|I|am|net)$/;
+const gist = ja => ja.replace(/[（(][^）)]*[）)]/g, '').split(/[；・、。]/)[0].trim();
+function partsOf(e) {
+  const o = units(e.w, e.k).map(u => ({ t: e.w.slice(u.s, u.e), k: u.k })).filter(u => !MINOR.test(u.t));
+  return o.length < 2 ? '' : `<div class="pop-mk"><b>語のつくり</b>${o.map(u => `<button type="button" data-look="${esc(u.k)}"><span class="en" lang="en">${esc(u.t)}</span> ${esc(gist(info(u.k).ja))}</button>`).join('<i>＋</i>')}</div>`;
+}
+// 和訳が近くに見えていない英文では、ふきだしに文の意味も出す（用語の例文と、words.js の UGSENT にある文）
+const SJ = Object.create(null);
+SENT.forEach(a => { SJ[a[0]] = a[1]; }); TERMS.forEach(t => { SJ[normText(plain(t.ex))] = t.exja; });
+function sentAt(el) {
+  for (let i = 0; el && i < 5; i++, el = el.parentElement) {
+    if (el.textContent.length > 400) return '';
+    const ja = SJ[normText(el.textContent.replace(/🔊/g, ''))];
+    if (ja) return el.parentElement && el.parentElement.textContent.indexOf(ja) >= 0 ? '' : ja;
+  }
+  return '';
+}
+
+const pop = d.createElement('div'), mk = d.createElement('div');
+pop.className = 'pop tpop'; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', '英語の発音と意味');
+mk.className = 'wmk'; mk.setAttribute('aria-hidden', 'true');
+d.body.appendChild(mk); d.body.appendChild(pop);
+const canHover = !!window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+let hoverSet = true;                                         // アプリの設定「カーソルを合わせると意味を出す」に合わせる
+const readSet = () => { const x = read(APP).set; hoverSet = !x || x.hover !== false; };
+readSet(); window.addEventListener('focus', readSet); window.addEventListener('storage', readSet);
+
+let cur = null, next = null, mute = null, tShow = 0, tHide = 0;   // cur：いま出している相手　next：まもなく出す相手　mute：ボタンを押した場所（そこを離れるまで出さない）
+const sameHit = (a, b) => !!a && !!b && a.el === b.el && a.n === b.n && a.s === b.s;
+const inBox = (r, x, y, m) => x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
+// 問題に答える前は、問いと選択肢の上では出さない（答えが見えてしまうため）。穴埋めの文は、読むために引ける
+function hush(el) {
+  const q = el.closest('.qz'), part = q && el.closest('.qs,.opts,.bigq,.bins,.pm2');
+  if (!part || !$('.opts .opt:not(:disabled),.bins button,.pm2 button:not(:disabled)', q)) return false;
+  return !(part.classList.contains('qs') && $('.blank', part));
+}
+// 画面の位置（x, y）にある英語を探す：{el, n:文字のノード, s, e:何文字目か, k:見出し, t:表記, b:位置}
+function hitAt(x, y, el) {
+  if (!el || el.nodeType !== 1 || el.closest('input,select,textarea,.ipa,.pop-w,.wmk,#toast') || hush(el)) return null;
+  const r = d.createRange(); let near = null;
+  for (let n = el.firstChild; n; n = n.nextSibling) {
+    if (n.nodeType !== 3 || !/[A-Za-z]/.test(n.data)) continue;
+    r.selectNodeContents(n);
+    if (!Array.prototype.some.call(r.getClientRects(), b => inBox(b, x, y, 3))) continue;
+    for (const u of units(n.data)) {
+      r.setStart(n, u.s); r.setEnd(n, u.e);
+      const bs = Array.prototype.slice.call(r.getClientRects()), b = bs.find(q => inBox(q, x, y, 3));
+      if (!b) continue;
+      const h = { el, n, s: u.s, k: u.k, t: n.data.slice(u.s, u.e), b, bs };
+      if (inBox(b, x, y, 0)) return h;
+      near = near || h;                                                                                // 語と語のあいだのすき間では、近いほうの語にする
+    }
+  }
+  return near;
+}
+const btnHit = (b, x, y) => { const bs = Array.prototype.slice.call(b.getClientRects()); return { el: b, n: null, s: 0, k: b.dataset.t, t: '', b: bs.find(q => inBox(q, x, y, 3)) || b.getBoundingClientRect() }; };
+
+function hidePop() {
+  clearTimeout(tShow); clearTimeout(tHide); tHide = 0; next = null;
+  if (cur) cur.el.classList.remove('act');
+  cur = null; pop.hidden = true; mk.innerHTML = '';
+}
+// 図10-2（増減の文を5つの部品に色分けした図）の、部品の役割
+const PARTS = { 'p-what': ['何が', 'この文の主語。まず「どの行の話か」をつかみます。'], 'p-how': ['どう動いた', '動詞と数字。increased / decreased / was のどれかがほとんどです。'], 'p-when': ['いつ・いつと比べて', '期間と、比べる相手。for the … ended（〜までの期間）、compared to、from が目印です。'], 'p-why': ['なぜ', '主な理由。primarily due to、driven by、as a result of が目印。経営者による説明の、中心になる部分です。'], 'p-off': ['逆向きの要因', 'partially offset by、offset in part by が目印。良い話の裏にある、悪い話（またはその逆）を探せます。'] };
+function fillPop(e, h) {
+  const sq = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const form = h.t && sq(h.t) !== sq(e.w) ? `<div class="pop-form"><span class="en" lang="en">${esc(h.t)}</span> は、この語の変化形</div>` : '', sj = h.el ? sentAt(h.el) : '';
+  const ro = h.el && h.el.closest('.sent span'), rk = ro && Object.keys(PARTS).find(k => ro.classList.contains(k));
   pop.innerHTML = `<button class="pop-x" type="button" aria-label="閉じる">×</button>
-    <div class="pop-head"><div><div class="pop-w" lang="en">${esc(t.w)}</div></div></div>
-    <div class="pop-ipa"><span class="ipa" lang="en">/${esc(t.ipa)}/</span><span class="pop-btns">${wordBtn(t.w, 'us')}${wordBtn(t.w, 'uk')}${starBtn(t.w)}</span></div>
-    <div class="pop-ja"><b>${esc(t.ja)}</b>${t.side ? ` <span class="pill pill-line">${SIDE[t.side]}</span>` : ''}</div>
-    <p class="pop-note">${esc(t.note)}</p>
-    <div class="pop-ex"><p class="en" lang="en">${sayBtn(plain(t.ex))} ${hl(t.ex)}</p><p class="ja">${esc(t.exja)}</p></div>`;
-  pop.hidden = false;
-  const r = btn.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight, vw = d.documentElement.clientWidth;
-  const x = clamp(r.left + r.width / 2 - pw / 2, 10, vw - pw - 10);
-  const below = r.bottom + ph + 12 < window.innerHeight || r.top < ph + 60;
-  pop.style.left = (x + window.scrollX) + 'px';
+    <div class="pop-head"><div><div class="pop-w" lang="en">${esc(e.w)}</div>${form}</div></div>
+    <div class="pop-ipa">${e.ipa ? `<span class="ipa" lang="en">/${esc(e.ipa)}/</span>` : ''}<span class="pop-btns">${wordBtn(e.au, 'us', e.w)}${wordBtn(e.au, 'uk', e.w)}${starBtn(e.w)}</span></div>
+    <div class="pop-ja">${e.p && POS[e.p] ? `<span class="pos">${POS[e.p]}</span>` : ''}<b>${esc(e.ja)}</b>${e.side ? ` <span class="pill pill-line">${SIDE[e.side]}</span>` : ''}</div>
+    ${e.note ? `<p class="pop-note">${esc(e.note)}</p>` : ''}${partsOf(e)}
+    ${e.ex ? `<div class="pop-ex"><p class="en" lang="en">${sayBtn(plain(e.ex))} ${hl(e.ex)}</p><p class="ja">${esc(e.exja)}</p></div>` : ''}
+    ${sj && sj !== e.exja ? `<p class="pop-sj"><b>いまの文の意味</b>${esc(sj)}</p>` : ''}${rk ? `<p class="pop-sj"><b>この部分の役割</b>${PARTS[rk][0]}</p>` : ''}`;
+}
+function openPop(h) {
+  const e = info(h.k); if (!e) return;
+  hidePop(); cur = h; h.el.classList.add('act');
+  if (h.bs) mk.innerHTML = h.bs.map(b => `<i style="left:${b.left + window.scrollX}px;top:${b.top + window.scrollY}px;width:${b.width}px;height:${b.height}px"></i>`).join('');
+  fillPop(e, h); pop.hidden = false;
+  const r = h.b, pw = pop.offsetWidth, ph = pop.offsetHeight, vw = d.documentElement.clientWidth;
+  const bar = $('.rul'), top = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+  const below = r.top - ph - 14 < top && (r.bottom + ph + 12 < window.innerHeight || r.top - top < window.innerHeight - r.bottom);   // 上に空きがあれば、上に出す（すぐ下にある和訳や、次の行を隠さない）
+  pop.style.left = (clamp(r.left + r.width / 2 - pw / 2, 10, Math.max(10, vw - pw - 10)) + window.scrollX) + 'px';
   pop.style.top = ((below ? r.bottom + 8 : r.top - ph - 8) + window.scrollY) + 'px';
 }
+// PC：カーソルを合わせる
+let mv = null, raf = 0, lx = -1, ly = -1;
+function onMove() {
+  raf = 0; const el = mv.target;
+  if (!el || el.nodeType !== 1 || mv.buttons) { clearTimeout(tShow); next = null; return; }          // 文字を選んでいるあいだは出さない
+  if (el.closest('.pop')) { clearTimeout(tShow); clearTimeout(tHide); tHide = 0; next = null; return; }
+  const b = el.closest('button[data-t]'), h = b ? btnHit(b, mv.clientX, mv.clientY) : hitAt(mv.clientX, mv.clientY, el);
+  if (mute && !sameHit(h, mute.h) && Math.hypot(mv.clientX - mute.x, mv.clientY - mute.y) > 30) mute = null;
+  if (!h || mute) { clearTimeout(tShow); next = null; if (cur && !tHide) tHide = setTimeout(hidePop, 260); return; }
+  if (sameHit(h, cur)) { clearTimeout(tShow); clearTimeout(tHide); tHide = 0; next = null; return; }
+  if (sameHit(h, next)) return;
+  clearTimeout(tShow); next = h; tShow = setTimeout(() => openPop(h), !b && el.closest('button,a,label,summary') ? 420 : 110);   // 押すためのボタンの上では、操作のじゃまをしないよう、少し待ってから出す
+}
+if (canHover) {
+  d.addEventListener('mousemove', ev => {
+    if (!hoverSet || (ev.screenX === lx && ev.screenY === ly)) return;                                 // ページが動いただけのときは出さない
+    lx = ev.screenX; ly = ev.screenY; mv = ev; if (!raf) raf = requestAnimationFrame(onMove);
+  }, { passive: true });
+  d.documentElement.addEventListener('mouseleave', () => { clearTimeout(tShow); next = null; if (cur && !tHide) tHide = setTimeout(hidePop, 260); });
+}
+d.addEventListener('scroll', ev => { if (cur && ev.target !== d && !pop.contains(ev.target)) hidePop(); }, true);
 const tBtn = (w, label) => `<button class="t" type="button" data-t="${esc(w)}" lang="en">${esc(label || w)}</button>`;
 
 d.addEventListener('click', ev => {
   const e = ev.target;
   let b;
-  if ((b = e.closest('[data-t]'))) { showPop(b, b.dataset.t); return; }
+  if ((b = e.closest('button[data-t]'))) {
+    if (cur && cur.el === b) { if (!canHover) hidePop(); }                                             // スマホでは、もう一度押すと閉じる
+    else openPop(btnHit(b, ev.clientX, ev.clientY));
+    return;
+  }
   if ((b = e.closest('[data-word]'))) { Snd.play(srcWord(b.dataset.word, b.dataset.ac), b); return; }
   if ((b = e.closest('[data-say]'))) { Snd.play(srcSent(b.dataset.say), b); return; }
   if ((b = e.closest('[data-star]'))) {
@@ -120,8 +305,18 @@ d.addEventListener('click', ev => {
     return;
   }
   if (e.closest('.pop-x')) { hidePop(); return; }
-  if (!e.closest('.pop')) hidePop();
+  if (e.closest('.pop')) {                                                                             // ふきだしの中の英語も、押すと引ける
+    const h = (b = e.closest('[data-look]')) ? { k: b.dataset.look, t: '' } : hitAt(ev.clientX, ev.clientY, e), x = h && info(h.k);
+    if (x) { fillPop(x, { t: h.t }); pop.scrollTop = 0; }
+    return;
+  }
+  const h = hitAt(ev.clientX, ev.clientY, e);
+  if (ev.composedPath().some(x => x.matches && x.matches('a,button,label,input,select,summary'))) { hidePop(); mute = { h, x: ev.clientX, y: ev.clientY }; return; }               // ボタンやリンクは、いつもの働きを優先する（押すと描き直す図もあるので、押した時点の親をたどる）
+  if (!h) { hidePop(); return; }
+  if (sameHit(h, cur)) { if (!canHover) hidePop(); return; }
+  if (!String(window.getSelection() || '')) openPop(h);
 });
+const mainEl = $('main'); if (mainEl) mainEl.addEventListener('click', () => {});                      // iPhone・iPadで、本文を押したことが伝わるようにする
 d.addEventListener('keydown', ev => { if (ev.key === 'Escape') { hidePop(); } });
 // つまみ：左側をものさしの色で塗る
 const paint = r => { const a = +r.min, b = +r.max; r.style.setProperty('--p', ((+r.value - a) / (b - a) * 100) + '%'); };
@@ -354,10 +549,9 @@ FIG.bsv = el => {
     $$('[data-sum]', el).forEach(s => { s.textContent = '$' + M(x.t, 0) + 'M'; });
     [[ca, G.a], [cl, G.l]].forEach(([c, gs]) => gs.forEach((g, i) => {
       const b = c.children[i], v = x[g[0]], sh = v / x.t; b.style.flexGrow = sh * 1000; b.classList.toggle('thin', sh < .075); b.classList.toggle('mid', sh >= .075 && sh < .1); b.classList.toggle('slim', sh < .055); b.classList.toggle('on', on === g[0]);
-      b.title = g[1] + '：' + g[2];
       b.innerHTML = `<span><span class="en${g[4] ? ' lg' : ''}" lang="en">${g[1]}</span>${g[4] ? `<span class="en sm" lang="en" aria-hidden="true">${g[4]}</span>` : ''}<span class="ja">${g[2]}</span></span><span class="num">${M(v, 0)}<small>${pct(sh, 0)}</small></span>`;
     }));
-    if (on) { const g = G.a.concat(G.l).find(q => q[0] === on); $('.say-box', el).innerHTML = `<p>${tBtn(g[3], g[1])}　<b>$${M(x[on])} million</b>（総資産の${pct(x[on] / x.t)}）</p><p>${NOTE[on](x)}</p>`; }
+    if (on) { const g = G.a.concat(G.l).find(q => q[0] === on); $('.say-box', el).innerHTML = `<p>${tBtn(g[3], g[1])}（${g[2]}）　<b>$${M(x[on])} million</b>（総資産の${pct(x[on] / x.t)}）</p><p>${NOTE[on](x)}</p>`; }
   }
   el.addEventListener('click', ev => { const b = ev.target.closest('.bsv-b'); if (b) { on = b.dataset.k; render(); } });
   onSeg(el, v => { yr = +v; render(); }); render();
@@ -529,9 +723,9 @@ FIG.ladder = el => {
   const MAPS = { sale: ['op', 'ext'], imp: ['op', 'ext'], intr: ['non', 'non'], fx: ['non', 'non'], fire: ['op', 'ext'] };
   const WHY = { sale: '米国では、営業利益の段を示すなら、固定資産の売却損益も原則としてその中。日本では「特別利益」に出すのが一般的です。<b>同じ会社でも、営業利益がちがって見えます。</b>', imp: '米国では営業費用の一部。日本では「特別損失」が原則です。', intr: 'どちらの国でも、営業利益の下です。', fx: '本業の外の損益として、営業利益の下に出すことが多い項目です（取引の性質によっては、営業の中に入ることもあります）。', fire: '米国に「特別損益（extraordinary items）」という区分はもうありません（2015年に廃止）。まれな損失でも、通常の損益の中に示します。' };
   const step = (cls, en, ja, id) => `<div class="stp ${cls}"${id ? ` data-s="${id}"` : ''}><span class="en" lang="en">${en}</span> ${ja}${id ? '<div class="here"></div>' : ''}</div>`;
-  el.innerHTML = `<div class="pick" role="group">${IT.map(i => `<button type="button" data-v="${i[0]}" aria-pressed="false">${i[1]}</button>`).join('')}</div><div class="lad"><div class="lad-c us"><h4>🇺🇸 US-GAAP（よくある形）</h4>
+  el.innerHTML = `<div class="pick" role="group">${IT.map(i => `<button type="button" data-v="${i[0]}" aria-pressed="false">${i[1]}</button>`).join('')}</div><div class="lad"><div class="lad-c us"><h4><span class="fg us" aria-hidden="true"></span>US-GAAP（よくある形）</h4>
     ${step('', 'Net sales', '売上')}${step('', 'Cost of sales', '売上原価')}${step('big', 'Gross profit', '売上総利益')}${step('', 'Operating expenses', '営業費用', 'op')}${step('big', 'Operating income', '営業利益')}${step('', 'Other income / expense', 'その他の収益・費用', 'non')}${step('none', '—', '「経常利益」に当たる段はない')}${step('none', '—', '「特別損益」に当たる段もない')}${step('big', 'Income before taxes', '税引前利益')}${step('', 'Income tax expense', '法人税等')}${step('big', 'Net income', '当期純利益（非支配株主の分を含む）')}</div>
-    <div class="lad-c jp"><h4>🇯🇵 日本基準</h4>${step('', 'Net sales', '売上高')}${step('', 'Cost of sales', '売上原価')}${step('big', 'Gross profit', '売上総利益')}${step('', 'SG&A', '販売費及び一般管理費', 'op')}${step('big', 'Operating income', '営業利益')}${step('', 'Non-operating', '営業外収益・費用', 'non')}${step('big', 'Ordinary income', '経常利益')}${step('', 'Extraordinary', '特別利益・特別損失', 'ext')}${step('big', 'Income before taxes', '税金等調整前当期純利益')}${step('', 'Income taxes', '法人税等')}${step('big', 'Net income', '当期純利益')}</div></div><div class="say-box" aria-live="polite"><p>上の出来事を1つ選ぶと、それぞれの国で、どの段に入るかが光ります。</p></div>`;
+    <div class="lad-c jp"><h4><span class="fg jp" aria-hidden="true"></span>日本基準</h4>${step('', 'Net sales', '売上高')}${step('', 'Cost of sales', '売上原価')}${step('big', 'Gross profit', '売上総利益')}${step('', 'SG&A', '販売費及び一般管理費', 'op')}${step('big', 'Operating income', '営業利益')}${step('', 'Non-operating', '営業外収益・費用', 'non')}${step('big', 'Ordinary income', '経常利益')}${step('', 'Extraordinary', '特別利益・特別損失', 'ext')}${step('big', 'Income before taxes', '税金等調整前当期純利益')}${step('', 'Income taxes', '法人税等')}${step('big', 'Net income', '当期純利益')}</div></div><div class="say-box" aria-live="polite"><p>上の出来事を1つ選ぶと、それぞれの国で、どの段に入るかが光ります。</p></div>`;
   onSeg(el, (v, b) => {
     $$('.stp', el).forEach(s => s.classList.remove('hot'));
     [['.us', 0], ['.jp', 1]].forEach(([c, i]) => { const s = $(`${c} [data-s="${MAPS[v][i]}"]`, el); if (s) { s.classList.add('hot'); $('.here', s).textContent = '← ' + b.textContent; } });
@@ -782,9 +976,8 @@ FIG.ytd = el => {
 
 /* ---------------- 図：文の部品・前から読む ---------------- */
 FIG.parts = el => {
-  const K = { 'p-what': ['何が', 'この文の主語。まず「どの行の話か」をつかみます。'], 'p-how': ['どう動いた', '動詞と数字。increased / decreased / was のどれかがほとんどです。'], 'p-when': ['いつ・いつと比べて', '期間と、比べる相手。for the … ended（〜までの期間）、compared to、from が目印です。'], 'p-why': ['なぜ', '主な理由。primarily due to、driven by、as a result of が目印。経営者による説明の、中心になる部分です。'], 'p-off': ['逆向きの要因', 'partially offset by、offset in part by が目印。良い話の裏にある、悪い話（またはその逆）を探せます。'] };
   const box = d.createElement('div'); box.className = 'say-box'; box.setAttribute('aria-live', 'polite'); box.innerHTML = '<p>色のついた部分を押すと、その部品の役割が出ます。</p>'; el.appendChild(box);
-  el.addEventListener('click', ev => { const s = ev.target.closest('.sent span'); if (!s) return; $$('.sent span', el).forEach(x => x.classList.toggle('on', x === s)); const c = Object.keys(K).find(k => s.classList.contains(k)); box.innerHTML = `<p><b>${K[c][0]}</b>　${K[c][1]}</p>`; });
+  el.addEventListener('click', ev => { const s = ev.target.closest('.sent span'); if (!s) return; $$('.sent span', el).forEach(x => x.classList.toggle('on', x === s)); const c = Object.keys(PARTS).find(k => s.classList.contains(k)); box.innerHTML = `<p><b>${PARTS[c][0]}</b>　${PARTS[c][1]}</p>`; });
 };
 FIG.chunks = el => {
   const b = d.createElement('p'); b.style.margin = '10px 0 0'; b.innerHTML = '<button class="btn btn-line btn-sm" type="button">日本語をかくす</button>'; el.appendChild(b);
@@ -826,7 +1019,7 @@ const Plr = {
 };
 FIG.chwords = el => {
   const L = el.dataset.l ? el.dataset.l.split('|').map(term).filter(Boolean) : TERMS.filter(t => el.dataset.c.indexOf(t.c) >= 0);
-  el.innerHTML = `<p style="margin:0 0 10px"><button class="btn btn-sky btn-sm" type="button" data-go>▶ ${L.length}語を続けて聞く</button> <span class="small muted">単語 → 例文の順に流れます。語を押すと、意味と発音が出ます。</span></p><div class="wchips">${L.map(t => tBtn(t.w)).join('')}</div>`;
+  el.innerHTML = `<p style="margin:0 0 10px"><button class="btn btn-sky btn-sm" type="button" data-go>▶ ${L.length}語を続けて聞く</button> <span class="small muted">単語 → 例文の順に流れます。語にカーソルを合わせると（スマホでは押すと）、意味と発音が出ます。</span></p><div class="wchips">${L.map(t => tBtn(t.w)).join('')}</div>`;
   $('[data-go]', el).addEventListener('click', () => Plr.start(L, 0));
 };
 FIG.glossary = el => {
@@ -881,6 +1074,6 @@ let rw = window.innerWidth, rt = 0;
 window.addEventListener('resize', () => { hidePop(); if (Math.abs(window.innerWidth - rw) < 2) return; clearTimeout(rt); rt = setTimeout(() => { rw = window.innerWidth; redraw.forEach(r => { if (r[0].offsetParent) r[1](); }); }, 120); });
 if (d.fonts && d.fonts.ready) d.fonts.ready.then(() => redraw.forEach(r => { if (r[0].offsetParent) r[1](); }));
 
-window.UG = { $, $$, esc, shuffle, clamp, TERMS, term, T, CAT, SIDE, S, save, countAnswer, Snd, srcWord, srcSent, sayBtn, wordBtn, starBtn, tBtn, plain, hl, toast, FIG, D, V, M, marks, inWords, seg, onSeg };
+window.UG = { info, units, hitAt, $, $$, esc, shuffle, clamp, TERMS, term, T, CAT, SIDE, S, save, countAnswer, Snd, srcWord, srcSent, sayBtn, wordBtn, starBtn, tBtn, plain, hl, toast, FIG, D, V, M, marks, inWords, seg, onSeg };
 d.addEventListener('DOMContentLoaded', () => { route(true); marks(); });
 })();
