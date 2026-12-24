@@ -344,6 +344,24 @@ function sayText(text, opt) {
   if (DICT[key] && audioSrc(key, 'w')) return Player.play(key, 'w', opt);
   return Player.play(text, 's', opt);
 }
+/* ---------------- 特設ページ「US-GAAPの英語」の用語 ----------------
+   サイト全体の辞書（DICT）には入れない（単語4択や収録語数に混ざらないように）。
+   単語帳に、そのページの語（s:'usgaap'）か辞書に無い語が入っているときだけ読み込み、意味と発音記号を出す。 */
+let XT = null, xtLoading = null;
+const xtNeeded = () => !XT && Object.entries(Store.d.words).some(([k, v]) => v.s === 'usgaap' || !DICT[k]);
+function loadXT() {
+  if (!xtLoading) xtLoading = new Promise(res => {
+    const s = document.createElement('script'); s.src = 'usgaap/terms.js?v=1'; s.onload = res; s.onerror = res; document.head.appendChild(s);
+  }).then(() => {   // 読み込みに失敗しても、意味の表示なしで動かす
+    XT = Object.create(null);
+    (window.EIGO.USGAAP || []).forEach(a => { XT[normText(a[0]).toLowerCase()] = { w: a[0], ipa: a[1], ja: a[4] }; });
+  });
+  return xtLoading;
+}
+// 単語帳の語を引く。US-GAAPのページで入れた語は、そのページの意味を優先する（単語帳の画面だけ。長文などでは、いつもの辞書が先）
+const wordOf = k => { const v = Store.d.words[k], x = XT && XT[k]; return (v && v.s === 'usgaap' && x) || DICT[k] || x || null; };
+const entryOf = k => /^#\/?words/.test(location.hash) ? wordOf(k) : DICT[k] || (XT && XT[k]) || null;
+
 /* ---------------- ポップオーバー ---------------- */
 const pop = document.createElement('div');
 pop.className = 'pop'; pop.setAttribute('role', 'dialog'); pop.hidden = true;
@@ -351,7 +369,7 @@ document.body.appendChild(pop);
 let popFor = null, popTimer = 0, hideTimer = 0;
 
 function entryHTML(key, surface, idiomKey) {
-  const e = DICT[key];
+  const e = entryOf(key);
   let h = '';
   if (idiomKey && DICT[idiomKey]) {
     const ie = DICT[idiomKey];
@@ -449,7 +467,7 @@ document.addEventListener('click', async ev => {
     const r = Player.play(key, 'w', { slow: !!play.dataset.slow, btn: play, acc: play.dataset.acc });
     const ipaBox = $(`.pop [data-ipa="${CSS.escape(key)}"]`);
     if (ipaBox && r.kind !== 'stopped') {
-      const e = DICT[key] || {};
+      const e = entryOf(key) || {};
       const src = r.kind === 'file'
         ? `<span class="src src-rec">収録音声（${r.acc === 'uk' ? '英' : '米'}）</span>`
         : r.kind === 'tts' ? '<span class="src src-tts">端末の読み上げ音声（未収録のため）</span>' : '';
@@ -464,10 +482,11 @@ document.addEventListener('click', async ev => {
     const key = save.dataset.save;
     const holder = (popFor || save).closest('[data-ctx]');
     const ctx = holder ? holder.dataset.ctx || '' : '';
+    const e0 = entryOf(key);
     toggleWord(key, ctx);
     const on = !!Store.d.words[key];
     $$(`[data-save="${CSS.escape(key)}"]`).forEach(b => { b.classList.toggle('on', on); if (b.classList.contains('ib')) b.textContent = on ? '★' : '☆'; });
-    toast(on ? `「${DICT[key] ? DICT[key].w : key}」を単語帳に入れました` : '単語帳から外しました');
+    toast(on ? `「${e0 ? e0.w : key}」を単語帳に入れました` : '単語帳から外しました');
     return;
   }
   if (t.closest('.pop-x')) { hidePop(); return; }
@@ -530,6 +549,10 @@ function route() {
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
+// ほかのページ（US-GAAPの英語）や別のタブで単語帳・学習日数が書き換わったら、読み直してから使う（古い内容で上書きしないように）
+function reStore() { Store.load(); updateBadges(); if (/^#\/?words$/.test(location.hash)) routes.words(); }
+window.addEventListener('pageshow', ev => { if (ev.persisted) reStore(); });
+window.addEventListener('storage', ev => { if (ev.key === KEY || ev.key === null) reStore(); });
 
 /* ---------------- ホーム ---------------- */
 routes.home = () => {
@@ -584,6 +607,7 @@ routes.home = () => {
     <a class="mode card" href="#words"><span class="mode-ic">⭐</span><h2>単語帳と復習</h2><p>☆で入れた語と、間違えた問題の語を、忘れかけた頃に出し直します（間隔反復）。 <span class="badge" data-due hidden></span></p></a>
     <a class="mode card" href="/eigo/maekara/"><span class="mode-ic">🎬</span><h2>動画：前から読む4ステップ</h2><p>返り読みのクセを直す約17分の解説動画。スラッシュ・ツッコミ・映像化・音読の4ステップと、単語は分かるのに意味がズレる原因TOP4を、練習問題つきで。</p></a>
     <a class="mode card" href="/eigo/listen/"><span class="mode-ic">🎧</span><h2>聞き流しリスニング</h2><p>英検2級・準1級の単語と、熟語・長文を、英語 → 日本語 → 英語の順に耳で覚える音声（全31本・約16時間半）。単語は例文つきと例文なしの2種類。ジョギングや通勤中に、再生を押すだけで聞き続けられます。</p></a>
+    <a class="mode card mode-wide" href="/eigo/usgaap/"><span class="mode-ic">📊</span><h2>特設：US-GAAPの英語</h2><p>本物の年次報告書（Form 10-K）を教材に、BS・PL・キャッシュフローから税務、半導体の後工程まで。さわれる図解と音声、用語310語、ミニゲームつき。経理・財務の実務で英語が要る人に。</p></a>
   </section>
 
   <section class="features">
@@ -1592,6 +1616,7 @@ function renderDrill() {
 /* ---------------- 単語帳 ---------------- */
 let rv = null;
 routes.words = (arg) => {
+  if (xtNeeded()) { const h0 = location.hash; loadXT().then(() => { if (location.hash === h0) routes.words(arg); }); return; }
   if (arg === 'review') return renderReview();
   const ws = Object.entries(Store.d.words).sort((a, b) => a[1].due - b[1].due);
   const due = dueWords().length;
@@ -1599,7 +1624,7 @@ routes.words = (arg) => {
   <section class="page-head"><h1>単語帳</h1><p>☆を押した語と、間違えた問題の正解の語がここに入ります。思い出せた語ほど次の復習までの間隔が伸び（1→3→7→16→35日）、忘れた語はすぐに出し直します。</p>
     ${due ? `<a class="btn btn-sun" href="#words/review">今日の復習をはじめる（${due}語）→</a>` : ws.length ? '<p class="fb fb-ok"><b>今日の復習は完了しています。お疲れさまでした！</b></p>' : ''}
   </section>
-  ${ws.length ? `<div class="wlist">${ws.map(([k, v]) => { const e = DICT[k] || { w: k, ja: '' }; return `<div class="wrow card">
+  ${ws.length ? `<div class="wlist">${ws.map(([k, v]) => { const e = wordOf(k) || { w: k, ja: '' }; return `<div class="wrow card">
     <span class="w" data-k="${esc(k)}">${esc(e.w)}</span>
     <button class="ib sm" data-play="${esc(k)}">🔊</button>
     <span class="wrow-ja">${esc(e.ja)}</span>
@@ -1612,7 +1637,7 @@ function renderReview() {
   if (!rv || !rv.list.length || rv.done) rv = { list: shuffle(dueWords()), i: 0, flip: false, done: false, stats: [0, 0, 0] };
   const k = rv.list[rv.i];
   if (!k) { rv.done = true; return routes.words(); }
-  const e = DICT[k] || { w: k, ja: '', ipa: '' };
+  const e = wordOf(k) || { w: k, ja: '', ipa: '' };
   const v = Store.d.words[k] || {};
   view().innerHTML = `
   <section class="qwrap">
