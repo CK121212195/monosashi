@@ -492,6 +492,7 @@ improve|v|良くなる・改善する（利益率なら「上がる」）|ɪmˈp
 top|n|いちばん上・上位；頂上|tɑːp|242
 burn|v|燃やす・焼く；燃える|bɜːrn|243
 the|det|その（すでに分かっている、特定のものを指す）|ðə|t100
+contract|n|契約；（名詞の前で）受託の・請負の（contract foundry＝受託製造の工場）|ˈkɑːntrækt|t141
 accrual|n|見越し計上（発生したが、まだ払っていない費用を計上すること）|əˈkruːəl|t82
 accrued|adj|発生したが、まだ払っていない|əˈkruːd|t152
 actuary|n|アクチュアリー（年金や保険の数理の専門家）|ˈæktʃueri|t41
@@ -1134,7 +1135,6 @@ from|prep|～から|frʌm|t197
 on|prep|～の上に・～について|ɑːn|t258
 invest|v|投資する|ɪnˈvest|542
 foreign|adj|外国の|ˈfɔːrən|t68
-contract|n|契約|ˈkɑːntrækt|t141
 we|pron|私たちは|wiː|t69
 borrow|v|借りる|ˈbɑːroʊ|610
 bank|n|銀行|bæŋk|t197
@@ -1599,7 +1599,6 @@ wrote|=|write
 went|=|go
 grew|=|grow
 took|=|take
-paid|=|pay
 paid|=|pay
 sold|=|sell
 bought|=|buy
