@@ -89,7 +89,13 @@ html[data-theme="dark"] .ug-hero h1 em{background:linear-gradient(transparent 62
 .key{background:linear-gradient(transparent 62%,var(--sun-s) 62%);font-weight:700}
 .jq{border-left:4px solid var(--line2);padding:2px 0 2px 14px;margin:0 0 14px}
 
-/* 用語（押すと意味と発音が出る） */
+/* 国の印：絵文字の国旗はWindowsでは文字（US・JP）になってしまうので、図で描く */
+.fg{display:inline-block;width:1.45em;height:1em;margin-right:.4em;border-radius:2px;vertical-align:-.12em;box-shadow:0 0 0 1px rgba(0,0,0,.18);font-size:.95em}
+.fg.jp{background:radial-gradient(circle at 50% 50%,#BC002D .29em,#fff .33em)}
+.fg.us{background:linear-gradient(#3C3B6E,#3C3B6E) 0 0/44% 57% no-repeat,repeating-linear-gradient(#B22234 0 14.29%,#fff 14.29% 28.57%)}
+.fg.wo{background:linear-gradient(90deg,transparent 47%,rgba(255,255,255,.75) 47% 53%,transparent 53%),linear-gradient(transparent 44%,rgba(255,255,255,.75) 44% 56%,transparent 56%),#3B7DD8;border-radius:50%;width:1em}
+
+/* 用語（カーソルを合わせると、意味と発音が出る） */
 .t{display:inline;font:inherit;font-family:var(--en);font-weight:600;color:var(--ink);background:none;border:none;border-bottom:2px dotted var(--sky);padding:0 1px;margin:0;cursor:pointer;line-height:inherit;text-align:left;border-radius:3px 3px 0 0}
 .t:hover,.t.act{background:var(--sky-s)}
 .t.j{font-family:inherit;font-weight:700}
@@ -99,6 +105,23 @@ html[data-theme="dark"] .ug-hero h1 em{background:linear-gradient(transparent 62
 .pop-ex p{margin:0}
 .pop-ex .en{font-size:15px;font-weight:500;line-height:1.6}
 .pop-ex .ja{font-size:12.8px;color:var(--sub);line-height:1.6}
+.tpop .pop-form{margin:-2px 0 0}
+.tpop .pop-form .en{font-size:14px;font-weight:600}
+/* 語のつくり：2語以上の用語を、ばらばらの語の意味で見せる。押すと、その語を引ける */
+.pop-mk{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;margin:7px 0 0;font-size:12.5px;line-height:1.5}
+.pop-mk>b{flex:none;width:100%;font-size:11.5px;color:var(--sub)}
+.pop-mk button{font:inherit;color:var(--ink);background:var(--sky-s);border:none;border-radius:8px;padding:2px 8px;cursor:pointer;text-align:left}
+.pop-mk button:hover{box-shadow:0 0 0 1.5px var(--sky)}
+.pop-mk .en{font-size:14px;font-weight:600}
+.pop-mk i{font-style:normal;color:var(--sub)}
+.pop-sj{margin:8px 0 0;padding:6px 10px;border-radius:12px;background:var(--sun-s);font-size:13px;line-height:1.65}
+.pop-sj b{display:block;font-size:11.5px;color:var(--sun-t)}
+/* いま引いている英語の目印（文字の上に重ねる。文字は動かさない） */
+.wmk i{position:absolute;z-index:55;pointer-events:none;border-radius:4px;background:#FFE7A0;box-shadow:0 2px 0 var(--sun);mix-blend-mode:multiply}
+html[data-theme="dark"] .wmk i{background:rgba(255,200,61,.24);mix-blend-mode:screen}
+@media print{.wmk{display:none}}
+#main{-webkit-tap-highlight-color:transparent}
+#main button,#main a,#main label,#main summary{-webkit-tap-highlight-color:rgba(0,0,0,.12)}
 .hl{font-weight:700;background:linear-gradient(transparent 62%,#FFE58A 62%)}
 html[data-theme="dark"] .hl{background:linear-gradient(transparent 62%,rgba(255,200,61,.34) 62%)}
 
@@ -163,7 +186,8 @@ input[type=range].rng{-webkit-appearance:none;appearance:none;width:100%;height:
 .tb .in th{padding-left:22px;font-weight:500}
 .tb th{font-weight:700}
 .tb th .ja,.tb td .ja{display:block;font-size:12.3px;font-weight:500;color:var(--sub);line-height:1.5}
-.enonly .tb .ja{display:none}
+/* 「日本語を隠して、英語だけで読む」：画面の幅ごとの指定より必ず優先させる。表の題名の日本語も隠す */
+.enonly .fs .ja,.enonly .fs-cap>span:not(.en),.enonly .fs-cap br{display:none!important}
 /* 科目名のつづき・小見出し・金額のない行 */
 .tb .cx{font-size:12.3px;font-weight:500;color:var(--sub);line-height:1.5}
 .tb tr.h3 th{padding:9px 8px 5px 14px;font-weight:600;font-size:.95em}

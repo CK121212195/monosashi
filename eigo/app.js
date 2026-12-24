@@ -350,11 +350,12 @@ function sayText(text, opt) {
 let XT = null, xtLoading = null;
 const xtNeeded = () => !XT && Object.entries(Store.d.words).some(([k, v]) => v.s === 'usgaap' || !DICT[k]);
 function loadXT() {
-  if (!xtLoading) xtLoading = new Promise(res => {
-    const s = document.createElement('script'); s.src = 'usgaap/terms.js?v=1'; s.onload = res; s.onerror = res; document.head.appendChild(s);
-  }).then(() => {   // 読み込みに失敗しても、意味の表示なしで動かす
+  const get = src => new Promise(res => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = res; document.head.appendChild(s); });
+  if (!xtLoading) xtLoading = Promise.all([get('usgaap/terms.js?v=1'), get('usgaap/words.js?v=1')]).then(() => {   // 読み込みに失敗しても、意味の表示なしで動かす
     XT = Object.create(null);
-    (window.EIGO.USGAAP || []).forEach(a => { XT[normText(a[0]).toLowerCase()] = { w: a[0], ipa: a[1], ja: a[4] }; });
+    // words.js（単語と言い回し）→ terms.js（用語）の順に入れ、同じ語は用語を優先する。au：品詞ごとの読みの音声がある語の、音声の名前
+    (window.EIGO.UGWORDS || '').trim().split('\n').forEach(l => { const a = l.split('|'); if (a.length > 3) XT[normText(a[0]).toLowerCase()] = { w: a[0], p: a[1], ipa: a[3], ja: a[2], au: a[5] ? a[0] + ' (' + a[1] + ')' : '' }; });
+    (window.EIGO.USGAAP || []).forEach(a => { XT[normText(a[0]).toLowerCase()] = { w: a[0], ipa: a[1], ja: a[4], au: (window.EIGO.UGAUDIO || {})[a[0]] }; });
   });
   return xtLoading;
 }
@@ -464,7 +465,7 @@ document.addEventListener('click', async ev => {
   const play = t.closest('[data-play]');
   if (play) {
     const key = play.dataset.play;
-    const r = Player.play(key, 'w', { slow: !!play.dataset.slow, btn: play, acc: play.dataset.acc });
+    const r = Player.play((entryOf(key) || {}).au || key, 'w', { slow: !!play.dataset.slow, btn: play, acc: play.dataset.acc });
     const ipaBox = $(`.pop [data-ipa="${CSS.escape(key)}"]`);
     if (ipaBox && r.kind !== 'stopped') {
       const e = entryOf(key) || {};
