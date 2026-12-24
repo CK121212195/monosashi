@@ -351,7 +351,7 @@ let XT = null, xtLoading = null;
 const xtNeeded = () => !XT && Object.entries(Store.d.words).some(([k, v]) => v.s === 'usgaap' || !DICT[k]);
 function loadXT() {
   const get = src => new Promise(res => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = res; document.head.appendChild(s); });
-  if (!xtLoading) xtLoading = Promise.all([get('usgaap/terms.js?v=1'), get('usgaap/words.js?v=1')]).then(() => {   // 読み込みに失敗しても、意味の表示なしで動かす
+  if (!xtLoading) xtLoading = Promise.all([get('usgaap/terms.js?v=1'), get('usgaap/words.js?v=2')]).then(() => {   // 読み込みに失敗しても、意味の表示なしで動かす
     XT = Object.create(null);
     // words.js（単語と言い回し）→ terms.js（用語）の順に入れ、同じ語は用語を優先する。au：品詞ごとの読みの音声がある語の、音声の名前
     (window.EIGO.UGWORDS || '').trim().split('\n').forEach(l => { const a = l.split('|'); if (a.length > 3) XT[normText(a[0]).toLowerCase()] = { w: a[0], p: a[1], ipa: a[3], ja: a[2], au: a[5] ? a[0] + ' (' + a[1] + ')' : '' }; });

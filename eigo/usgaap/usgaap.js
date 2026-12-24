@@ -151,10 +151,18 @@ const sayBtn = (s, label) => `<button class="ib sm" type="button" data-say="${es
 const wordBtn = (w, ac, label) => `<button class="ib sm" type="button" data-word="${esc(w)}"${ac ? ` data-ac="${ac}"` : ''} aria-label="${esc(label || w)} の発音を聞く${ac ? (ac === 'uk' ? '（英音）' : '（米音）') : ''}">🔊${ac ? `<small>${ac === 'uk' ? '英' : '米'}</small>` : ''}</button>`;
 const starBtn = w => { const on = inBook(w); return `<button class="ib sm${on ? ' on' : ''}" type="button" data-star="${esc(w)}" aria-pressed="${on}" aria-label="${esc(w)} を単語帳に入れる">${on ? '★' : '☆'}</button>`; };
 
+// 動画のページで、YouTubeのプレーヤーが出ている場所。その上には、何も重ねない（YouTubeの決まり）
+const keepOut = () => { const e = $('.mv-v.live'); return e && e.getBoundingClientRect(); };
 let toastT = 0;
 function toast(m) {
   let t = $('#toast'); if (!t) { t = d.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); d.body.appendChild(t); }
-  t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200);
+  t.textContent = m; t.removeAttribute('style');
+  const K = keepOut(), vw = d.documentElement.clientWidth, h = t.offsetHeight;
+  if (K && K.bottom > window.innerHeight - h - 30 && K.top < window.innerHeight) {                     // いつもの場所（画面の下）に、動画がかかっているとき
+    if (vw - K.right > 260) t.style.cssText = `left:${(K.right + vw) / 2}px;max-width:${vw - K.right - 24}px;border-radius:16px`;   // 右（台本の側）へ
+    else t.style.bottom = Math.min(window.innerHeight - h - 6, window.innerHeight - K.top + 8) + 'px';                               // 動画のすぐ上へ
+  }
+  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200);
 }
 
 /* ---------------- ふきだし ----------------
@@ -258,12 +266,23 @@ function openPop(h) {
   const e = info(h.k); if (!e) return;
   hidePop(); cur = h; h.el.classList.add('act');
   if (h.bs) mk.innerHTML = h.bs.map(b => `<i style="left:${b.left + window.scrollX}px;top:${b.top + window.scrollY}px;width:${b.width}px;height:${b.height}px"></i>`).join('');
-  fillPop(e, h); pop.hidden = false;
+  fillPop(e, h); pop.style.maxHeight = ''; pop.hidden = false; pop.scrollTop = 0;
   const r = h.b, pw = pop.offsetWidth, ph = pop.offsetHeight, vw = d.documentElement.clientWidth;
   const bar = $('.rul'), top = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
   const below = r.top - ph - 14 < top && (r.bottom + ph + 12 < window.innerHeight || r.top - top < window.innerHeight - r.bottom);   // 上に空きがあれば、上に出す（すぐ下にある和訳や、次の行を隠さない）
-  pop.style.left = (clamp(r.left + r.width / 2 - pw / 2, 10, Math.max(10, vw - pw - 10)) + window.scrollX) + 'px';
-  pop.style.top = ((below ? r.bottom + 8 : r.top - ph - 8) + window.scrollY) + 'px';
+  let x = clamp(r.left + r.width / 2 - pw / 2, 10, Math.max(10, vw - pw - 10)), y = below ? r.bottom + 8 : Math.max(r.top - ph - 8, Math.min(r.top - ph - 1, top + 2));
+  const K = keepOut();
+  if (K && x < K.right + 6 && x + pw > K.left - 6 && y < K.bottom + 6 && y + ph > K.top - 6) {         // 動画にかかるときは、よける
+    const fit = (a, b) => { const m = Math.max(150, b - a); if (ph > m) pop.style.maxHeight = m + 'px'; return Math.min(ph, m); };   // a から b までのあいだに収める（入りきらない分は、中で送る）
+    if (r.left > K.right && K.right + pw + 12 <= vw) x = K.right + 8;                                   // 右の台本の語：右へよせる
+    else if (r.top >= K.bottom - 4) {                                                                   // 動画より下の語：広いほう（語の下か、動画と語のあいだ）へ
+      const dn = window.innerHeight - r.bottom - 16, up = r.top - K.bottom - 16;
+      if (ph <= dn || dn >= up) { fit(r.bottom + 8, window.innerHeight - 8); y = r.bottom + 8; } else y = r.top - 8 - fit(K.bottom + 8, r.top - 8);
+    } else {                                                                                            // 動画より上の語：語の横で、動画の手前まで
+      const m = fit(6, K.top - 8); y = Math.max(6, Math.min(r.top - 20, K.top - 8 - m)); x = r.right + pw + 22 <= vw ? r.right + 12 : r.left - pw - 12 >= 10 ? r.left - pw - 12 : x;
+    }
+  }
+  pop.style.left = (x + window.scrollX) + 'px'; pop.style.top = (y + window.scrollY) + 'px';
 }
 // PC：カーソルを合わせる
 let mv = null, raf = 0, lx = -1, ly = -1;
@@ -1055,6 +1074,7 @@ function marks() {
   const n = CH.filter(c => S.ch[c]).length, b = $('[data-prog]'); if (b) { b.style.width = n / $$('.rul a[data-ch]').filter(a => a.dataset.quiz === '1').length * 100 + '%'; }
 }
 function route(first) {
+  if (!CH.length) return;                                                     // 章のないページ（動画のページ）では、ふきだしと音声だけを使う
   let id = decodeURIComponent(location.hash.slice(1)); let target = null;
   if (CH.indexOf(id) < 0) { const x = id && d.getElementById(id); target = x && x.closest('.ch') ? x : null; id = target ? target.closest('.ch').id : 'home'; }
   if (id === 'home' && location.hash) history.replaceState(null, '', location.pathname + location.search);

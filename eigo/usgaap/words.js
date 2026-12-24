@@ -1615,6 +1615,31 @@ gave|=|give
 made|=|make
 built|=|build
 came|=|come
+parentheses|n|（丸）カッコ（1つなら parenthesis）|pəˈrenθəsiːz|716
+hi|int|やあ・こんにちは（くだけたあいさつ）|haɪ|717
+huh|int|えっ？・何だって？（くだけた聞き返し）|hʌ|718
+strengthen|v|（通貨が）強くなる・高くなる；強くする|ˈstreŋθən|719
+appreciate|v|（通貨や資産の）価値が上がる；感謝する|əˈpriːʃieɪt|720
+against|prep|～に対して；～に反対して|əˈɡenst|719
+approximately|adv|およそ・約|əˈprɑːksəmətli|721
+tenth|num|10番目の|tenθ|722
+happen|v|起こる|ˈhæpən|723
+sure|adj|確かな；（返事で）もちろん|ʃʊr|724
+size|n|大きさ；（サンプルの）件数|saɪz|725
+recruiting|n|採用活動・人材の募集|rɪˈkruːtɪŋ|726
+sense|n|意味；感覚|sens|727
+make sense|phr|筋が通る・（聞いて）なるほどと思える|meɪk sens|727
+select|v|選ぶ|səˈlekt|728
+perfect|adj|完ぺきな|ˈpɜːrfɪkt|729
+luck|n|運・幸運|lʌk|730
+good luck|phr|幸運を祈ります・がんばって|ɡʊd lʌk|730
+learn|v|学ぶ・身につける|lɜːrn|731
+tax provision|phr|税金費用の計算・計上（「引当金」のことではない）|tæks prəˈvɪʒən|516
+get back to you|phr|（調べてから）折り返し連絡する|ɡet bæk tə juː|476
+Piyo|pn|ピヨ（学習動画に出てくる、ひよこの名前）|ˈpiːjoʊ|
+sentence|n|文（ピリオドで終わる、ひとつの文）|ˈsentəns|732
+exam|n|試験（examination の短い形）|ɪɡˈzæm|733
+prologue|n|はじまりの章・序章|ˈproʊlɔːɡ|734
 `;
 EIGO.UGSENT = `
 We need to accelerate the closing process.|決算の締めの作業を、早める必要があります。
@@ -2333,5 +2358,24 @@ Safety always comes first in the factory.|工場では、いつも安全が第�
 We do not have such a contract.|そのような契約は、ありません。
 This income is subject to tax.|この所得は、課税の対象です。
 Sales were slightly above budget.|売上は、予算を少し上回りました。
+The numbers in parentheses are negative.|カッコの中の数字は、マイナスです。
+Hi, do you have a minute?|こんにちは。少し、お時間ありますか。
+Huh? Could you say that again?|えっ？　もう一度、言っていただけますか。
+The yen strengthened against the dollar.|円が、ドルに対して高くなりました。
+The dollar appreciated against the yen.|ドルが、円に対して高くなりました。
+The audit takes approximately six weeks.|監査には、約6週間かかります。
+We close the books on the tenth working day.|第10営業日に、帳簿を締めます。
+What happened in December?|12月に、何があったのですか。
+Sure, I can send it today.|もちろん、今日お送りできます。
+The sample size is sixteen.|サンプルの件数は、16件です。
+Recruiting costs went up this month.|採用の費用が、今月は増えました。
+That makes sense.|なるほど、よく分かりました。
+The auditor selected five samples.|監査人が、5件のサンプルを選びました。
+Your summary is perfect.|あなたの要約は、完ぺきです。
+Good luck with the year-end close!|年度末の決算、がんばってください！
+I learned a lot from the audit.|監査から、多くを学びました。
+This sentence has five parts.|この文は、5つの部品でできています。
+The final exam has ten questions.|最終試験は、全部で10問です。
+The prologue takes about two minutes.|序章は、2分ほどです。
 `;
 EIGO.UGAUDIO = { estimate: 'estimate (n)' };
