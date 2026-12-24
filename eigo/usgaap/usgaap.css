@@ -5,11 +5,13 @@
    ========================================================= */
 :root{
   --a:#2E8FF0; --l:#F2673F; --q:#12A36C; --r2:#E5A800; --x:#7E5FE8;
+  --x1:#432AA6; --x2:#6E4DDC; --x3:#9A80EE; --x4:#BCACF5;   /* 費用の内訳（紫の濃淡） */
   --gold:#D99A00; --gold-s:#FFF1C2; --pcb:#0E6B57; --pcb2:#0B5949; --pcb-t:#E7F6F0; --die:#26324F; --die2:#33416A; --die-t:#F2F5FC;
   --grid:#E9E4D6;
 }
 html[data-theme="dark"]{
   --a:#3B95EE; --l:#EE6D4C; --q:#22A873; --r2:#C98F0C; --x:#9178EE;
+  --x1:#C7BAFA; --x2:#9C87F2; --x3:#765ED6; --x4:#5C49A8;
   --gold:#E0A92A; --gold-s:#3D3218; --pcb:#0D4A3E; --pcb2:#0A3B32; --pcb-t:#D5EDE5; --die:#101728; --die2:#46568A; --die-t:#E8ECF6;
   --grid:#2B3450;
 }
@@ -122,6 +124,7 @@ html[data-theme="dark"] .hl{background:linear-gradient(transparent 62%,rgba(255,
 .say-box .en{font-size:16px;font-weight:500}
 .dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--sub)}
 .dot.a,.fill.a{background:var(--a)}.dot.l,.fill.l{background:var(--l)}.dot.q,.fill.q{background:var(--q)}.dot.r,.fill.r{background:var(--r2)}.dot.x,.fill.x{background:var(--x)}.dot.n,.fill.n{background:var(--sub)}
+.dot.x1,.fill.x1{background:var(--x1)}.dot.x2,.fill.x2{background:var(--x2)}.dot.x3,.fill.x3{background:var(--x3)}.dot.x4,.fill.x4{background:var(--x4)}
 .leg{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 10px;font-size:13px;font-weight:700}
 details.tbl{margin-top:10px;font-size:13.5px}
 details.tbl summary{cursor:pointer;font-weight:700;color:var(--sky-d);padding:4px 0}
@@ -161,6 +164,19 @@ input[type=range].rng{-webkit-appearance:none;appearance:none;width:100%;height:
 .tb th{font-weight:700}
 .tb th .ja,.tb td .ja{display:block;font-size:12.3px;font-weight:500;color:var(--sub);line-height:1.5}
 .enonly .tb .ja{display:none}
+/* 科目名のつづき・小見出し・金額のない行 */
+.tb .cx{font-size:12.3px;font-weight:500;color:var(--sub);line-height:1.5}
+.tb tr.h3 th{padding:9px 8px 5px 14px;font-weight:600;font-size:.95em}
+.tb tr.h3+tr.in th,.tb tr.h3~tr.in th{padding-left:26px}
+.tb tr.cm th{padding-top:7px;font-weight:500;border-top:1px solid var(--line2)}
+/* 3か月と累計が並ぶ表（10-Q） */
+.tb-grp .grp th{padding-bottom:3px}
+.tb-grp .grp .g{text-align:center;color:var(--ink);border-bottom:3px solid var(--a)}
+.tb-grp .grp .g.r{border-bottom-color:var(--r2)}
+.tb-grp tr:not(.grp):not(.hd)>:nth-child(4){border-left:2px solid var(--line)}
+.only-a .grp .r,.only-a tr:not(.grp):not(.hd)>:nth-child(n+4){display:none}
+.only-r .grp .a,.only-r tr:not(.grp):not(.hd)>:nth-child(2),.only-r tr:not(.grp):not(.hd)>:nth-child(3){display:none}
+.only-r tr:not(.grp):not(.hd)>:nth-child(4){border-left:none}
 .fs-cap{text-align:center;margin:0 0 6px}
 .fs-cap b{display:block;font-family:var(--en);font-size:17px}
 .fs-cap span{font-size:12.5px;color:var(--sub)}
@@ -309,11 +325,13 @@ input[type=range].rng{-webkit-appearance:none;appearance:none;width:100%;height:
 .waf-g i{aspect-ratio:1;border-radius:4px;background:var(--track);transition:opacity .2s}
 .waf-g.dim i:not(.hot){opacity:.22}
 .waf-l{display:grid;gap:6px}
-.waf-l button{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font:inherit;text-align:left;padding:7px 12px;border-radius:12px;border:1.5px solid var(--line2);background:var(--card);color:var(--ink);cursor:pointer;line-height:1.35}
-.waf-l button:hover,.waf-l button.on{border-color:var(--ink)}
+.waf-l>button{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font:inherit;text-align:left;padding:7px 12px;border-radius:12px;border:1.5px solid var(--line2);background:var(--card);color:var(--ink);cursor:pointer;line-height:1.35}
+.waf-l>button:hover,.waf-l>button.on{border-color:var(--ink)}
 .waf-l .dot{width:16px;height:16px;margin:0}
 .waf-l small{display:block;color:var(--sub);font-size:12px}
 .waf-l .num{font-size:18px}
+.waf-l .gh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0;padding:0 12px 0 2px;font-weight:800;font-size:14.5px}
+.waf-l .in{margin-left:14px}
 
 /* ---------- はしごの比較 ---------- */
 .lad{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -449,6 +467,13 @@ button.col:hover,.col.on{background:var(--sun-s)}
 .fc .en{font-size:21px}
 .fc small{font-size:12.3px;color:var(--sub);line-height:1.5}
 .fc .bk b{font-size:15.5px;line-height:1.45}
+/* 10-Kの中で日本をさがすカード */
+.jp .fc{height:172px}
+.jp .fc>span>span{gap:5px}
+.jp .fc b{font-size:14.8px;line-height:1.5}
+.jp .fc .bk b{font-size:17px}
+.jp .fc small.en{font-size:12.6px;line-height:1.35}
+.jp .fc small.num{padding:0 10px;border-radius:999px;background:var(--sun-s);color:var(--sun-t);font-size:13px}
 
 /* ---------- 工程 ---------- */
 .proc{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-bottom:12px}
@@ -587,6 +612,7 @@ button.col:hover,.col.on{background:var(--sun-s)}
   .tile b{font-size:22px}
   .fcs{grid-template-columns:repeat(2,1fr)}
   .fc{height:140px}
+  .jp .fc{height:186px}
   .wf li{grid-template-columns:1fr 84px;grid-template-areas:"l v" "t t";gap:2px 8px;padding:7px 0 9px}
   .wf .lb{grid-area:l}.wf .trk{grid-area:t}.wf .v{grid-area:v}
   .wf .trk,.wf .br{height:16px}

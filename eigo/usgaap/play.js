@@ -27,7 +27,8 @@ const QZ = {
     ['顧客から、作業の前に代金を受け取りました。貸借対照表のどこに載る？', ['{{Contract liability}}（負債）', '{{Unbilled receivable}}（資産）', '{{Net sales}}（収益）', '{{Retained earnings}}（資本）'], 'まだ仕事が終わっていないので、「これから働く義務」という負債です。作業が進むにつれて、売上に変わります。'],
     ['{{debit}}（左側・借方）に記入すると増えるのは？', ['{{Inventories}}', '{{Accounts payable}}', '{{Common stock}}', '{{Net sales}}'], 'DEALERの前半、{{Dividends, Expenses, Assets}} が左で増えます。棚卸資産は {{asset}}。残りの3つは、右（{{credit}}）で増えます。'],
     ['返す日まで1年を切った長期借入金は、どの行へ移る？', ['{{Current portion of long-term debt}}', '{{Accounts payable}}', '{{Treasury stock}}', '{{Noncontrolling interests}}'], '借金の額は同じでも、流動負債に組み替えます。Amkorの表では「{{Short-term borrowings and current portion of long-term debt}}」の行に入ります。'],
-    ['組立のために、顧客からウエハーを預かりました。自社の貸借対照表では？', ['載せない（顧客の資産のまま）', '{{Inventories}} に載せる', '{{Property, plant and equipment}} に載せる', '{{Accounts payable}} に載せる'], '工場の中にあっても、持ち主は顧客です。数量は厳しく管理しますが、棚卸資産にはなりません。']
+    ['組立のために、顧客からウエハーを預かりました。自社の貸借対照表では？', ['載せない（顧客の資産のまま）', '{{Inventories}} に載せる', '{{Property, plant and equipment}} に載せる', '{{Accounts payable}} に載せる'], '工場の中にあっても、持ち主は顧客です。数量は厳しく管理しますが、棚卸資産にはなりません。'],
+    ['発行済み株式は 293,756千株、{{shares outstanding}}（社外流通株式数）は 247,303千株。差の 46,453千株は？', ['{{Treasury stock}}（自己株式）', '{{Preferred stock}}（優先株式）', '{{Noncontrolling interests}}（非支配株主持分）', '{{Additional paid-in capital}}（資本剰余金）'], '会社が買い戻して、手元に持っている株です。Amkorの貸借対照表の {{Treasury stock}} の行にも、同じ46,453千株が書いてあります（図 2-8）。']
   ],
   pl: [
     ['売上から、売上原価だけを引いた利益は？', ['{{Gross profit}}', '{{Operating income}}', '{{Net income}}', '{{Income before taxes}}'], '{{gross}} は「（ほかの費用を）差し引く前の」。そこから販管費や研究開発費を引くと {{operating income}}（営業利益）になります。'],
@@ -91,7 +92,8 @@ const QZ = {
     ['{{Revenue is recognized over time.}} の {{recognize}} は？', ['計上する', '見分ける', '表彰する', '反省する'], '「（会計として）認める」＝財務諸表に載せる。その反対は {{derecognize}} です。'],
     ['{{shares outstanding}} の {{outstanding}} は？', ['発行されて、株主が持っている', '特にすぐれた', 'まだ発行していない', '海外で取引されている'], '「外に出て立っている」のイメージ。{{outstanding invoice}} なら「未払いの請求書」です。'],
     ['{{principal and interest}} の意味は？', ['元本と利息', '校長と関心', '主な株主と持分', '原則と利害'], '{{principal}} は借りた金額そのもの、{{interest}} は利息です。'],
-    ['{{The notes mature in 2030.}} の意味は？', ['その社債は、2030年に満期になる', '注記は、2030年に完成する', 'その社債は、2030年に発行される', 'メモは、2030年まで保管する'], '{{notes}} は「注記」のほかに「社債・手形」の意味があり、{{mature}} は「満期になる」です。']
+    ['{{The notes mature in 2030.}} の意味は？', ['その社債は、2030年に満期になる', '注記は、2030年に完成する', 'その社債は、2030年に発行される', 'メモは、2030年まで保管する'], '{{notes}} は「注記」のほかに「社債・手形」の意味があり、{{mature}} は「満期になる」です。'],
+    ['第2四半期の {{Form 10-Q}} で、キャッシュ・フロー計算書に載っているのは？', ['年度の初めから6か月間の累計', '4〜6月の3か月だけ', '3か月と6か月の両方', '過去12か月の合計'], '損益計算書とちがって、累計だけです。4〜6月の3か月分を知りたいときは、第1四半期の10-Qの数字を引き算します（図 10-7）。']
   ]
 };
 const FEEL = (s, n) => s === n ? '全問正解！　この章は、もう自分の言葉で説明できます。' : s >= n * .8 ? 'あと少し。まちがえた所だけ、図を見直せば十分です。' : s >= n * .5 ? '半分こえました。本文の図をもう一度さわってから、また挑戦してください。' : '最初はこれで十分です。気になった図に戻って、もう一度どうぞ。';
@@ -149,7 +151,7 @@ FIG.quiz = el => {
 
 /* ---------------- 用語の問題づくり ---------------- */
 // 意味が重なり、選択肢に並ぶと答えが割れる語の組
-const SYN = [['net sales', 'revenue', 'top line'], ['net income', 'bottom line', 'net income attributable to', 'book income'], ['reconcile', 'tie out', 'reconciliation', 'true-up', 'rate reconciliation', 'rollforward', 'adjusting entry'], ['write down', 'write off', 'impairment', 'charge'], ['depreciation', 'amortization', 'accumulated depreciation', 'accelerated depreciation', 'straight-line method'], ['variance', 'flux analysis'], ['accrue', 'accrual basis', 'recognize', 'accrued expenses', 'provision', 'journal entry'], ['deferred revenue', 'contract liability'], ['unbilled receivable', 'contract asset'], ['forecast', 'guidance', 'estimate', 'budget'], ['overhead', 'fixed costs'], ['fair value', 'net realizable value'], ['cycle time', 'lead time'], ['capacity', 'throughput', 'utilization'], ['probable', 'more likely than not', 'reasonably possible'], ['disclose', 'supplemental disclosure', 'notes to the financial statements'], ['outsourced semiconductor assembly and test', 'back-end', 'packaging', 'turnkey'], ['provision', 'income tax expense', 'charge', 'current tax'], ['uncertain tax position', 'unrecognized tax benefit'], ['tax audit', 'assessment', 'external auditor'], ['immaterial', 'materiality'], ['equity', 'stockholder', 'common stock'], ['tax credit', 'deduction'], ['debit', 'credit'], ['close the books', 'cutoff'], ['supporting documentation', 'audit trail'], ['repayment', 'collection', 'proceeds'], ['noncurrent', 'long-term debt'], ['liquidity', 'working capital'], ['due', 'maturity'], ['outstanding', 'due', 'open item'], ['one-time', 'restructuring charge'], ['subsidiary', 'intercompany'], ['die', 'chiplet']];
+const SYN = [['net sales', 'revenue', 'top line'], ['net income', 'bottom line', 'net income attributable to', 'book income'], ['reconcile', 'tie out', 'reconciliation', 'true-up', 'rate reconciliation', 'rollforward', 'adjusting entry'], ['write down', 'write off', 'impairment', 'charge'], ['depreciation', 'amortization', 'accumulated depreciation', 'accelerated depreciation', 'straight-line method'], ['variance', 'flux analysis'], ['accrue', 'accrual basis', 'recognize', 'accrued expenses', 'provision', 'journal entry'], ['deferred revenue', 'contract liability'], ['unbilled receivable', 'contract asset'], ['forecast', 'guidance', 'estimate', 'budget'], ['overhead', 'fixed costs'], ['fair value', 'net realizable value'], ['cycle time', 'lead time'], ['capacity', 'throughput', 'utilization'], ['probable', 'more likely than not', 'reasonably possible'], ['disclose', 'supplemental disclosure', 'notes to the financial statements'], ['outsourced semiconductor assembly and test', 'back-end', 'packaging', 'turnkey'], ['provision', 'income tax expense', 'charge', 'current tax'], ['uncertain tax position', 'unrecognized tax benefit'], ['tax audit', 'assessment', 'external auditor'], ['immaterial', 'materiality'], ['equity', 'stockholder', 'common stock'], ['tax credit', 'deduction'], ['debit', 'credit'], ['close the books', 'cutoff'], ['supporting documentation', 'audit trail'], ['repayment', 'collection', 'proceeds'], ['noncurrent', 'long-term debt'], ['liquidity', 'working capital'], ['due', 'maturity'], ['outstanding', 'due', 'open item'], ['one-time', 'restructuring charge'], ['subsidiary', 'intercompany'], ['die', 'chiplet'], ['forward contract', 'derivative', 'hedge']];
 const syn = Object.create(null); SYN.forEach((g, i) => g.forEach(w => { (syn[w] = syn[w] || []).push(i); }));
 const parts = s => s.replace(/[（(][^）)]*[）)]/g, '').split(/[・、／\s]/).filter(x => x.length > 1);
 function near(a, b) {
@@ -301,15 +303,15 @@ function numbers(el, back) {
 }
 d.addEventListener('click', ev => { const b = ev.target.closest('[data-slow]'); if (b) Snd.play(srcSent(b.dataset.slow), b, null, .72); });
 
-/* ---------------- 実物の穴埋め（10-Kの文。文は index.html の #real-src と #real-more にある） ---------------- */
+/* ---------------- 実物の穴埋め（10-K・10-Qの文。文は index.html の #real-src と #real-more にある） ---------------- */
 const realSrc = () => $$('#real-src [data-q],#real-more [data-q]');
 function real(el, back) {
-  const src = realSrc().map(p => ({ en: $('.en', p).innerHTML, ja: $('.ja', p).textContent, o: p.dataset.o.split('|'), note: p.dataset.n }));
+  const src = realSrc().map(p => ({ en: $('.en', p).innerHTML, ja: $('.ja', p).textContent, o: p.dataset.o.split('|'), note: p.dataset.n, c: p.dataset.c || 'Amkor Technology, Inc., Form 10-K（2025年度）' }));
   const qs = shuffle(src).slice(0, 8).map(q => {
     const m = /<b>(.+?)<\/b>/.exec(q.en);
-    return { h: `<span class="en" lang="en">${q.en.replace(/<b>.+?<\/b>/, '<span class="blank" aria-label="空所">＿＿＿＿</span>')}</span>`, o: [m[1]].concat(q.o), e: `<div class="ex quote" style="margin:0 0 8px">${sayBtn(q.en.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'))}<span class="en" lang="en">${q.en.replace(/<b>(.+?)<\/b>/, '<span class="hl">$1</span>')}</span><span class="ja">${esc(q.ja)}</span><cite>Amkor Technology, Inc., Form 10-K（2025年度）</cite></div><p>${esc(q.note)}</p>` };
+    return { h: `<span class="en" lang="en">${q.en.replace(/<b>.+?<\/b>/, '<span class="blank" aria-label="空所">＿＿＿＿</span>')}</span>`, o: [m[1]].concat(q.o), e: `<div class="ex quote" style="margin:0 0 8px">${sayBtn(q.en.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'))}<span class="en" lang="en">${q.en.replace(/<b>(.+?)<\/b>/, '<span class="hl">$1</span>')}</span><span class="ja">${esc(q.ja)}</span><cite>${esc(q.c)}</cite></div><p>${esc(q.note)}</p>` };
   });
-  run(el, qs, { title: '本物の10-Kで穴埋め', quit: back, end: s => { const b = S.best.real || 0; if (s > b) { S.best.real = s; save(); } result(el, back, () => real(el, back), '本物の10-Kで穴埋め', s, qs.length, '<p>いま解いたのは、投資家や監査人が読むのと同じ、本物の文章です。</p>'); } });
+  run(el, qs, { title: '本物の文で穴埋め', quit: back, end: s => { const b = S.best.real || 0; if (s > b) { S.best.real = s; save(); } result(el, back, () => real(el, back), '本物の文で穴埋め', s, qs.length, '<p>いま解いたのは、投資家や監査人が読むのと同じ、本物の文章です。</p>'); } });
 }
 
 /* ---------------- 練習場の入口 ---------------- */
@@ -319,11 +321,11 @@ FIG.games = el => {
     const due = dueNow().length, seen = Object.keys(S.q).length, got = Object.keys(S.q).filter(k => S.q[k].b >= 3).length, B = S.best;
     const nReal = realSrc().length;
     const G = [
-      ['daily', '🗓️', '今日の10問', due ? `復習の時期が来た語が ${due} 語あります。` : seen ? '新しい語を中心に出します。' : '305語を、10語ずつ。忘れたころに、もう一度出てきます。', `出会った語 ${seen} / ${TERMS.length}　覚えた語 ${got}`],
+      ['daily', '🗓️', '今日の10問', due ? `復習の時期が来た語が ${due} 語あります。` : seen ? '新しい語を中心に出します。' : TERMS.length + '語を、10語ずつ。忘れたころに、もう一度出てきます。', `出会った語 ${seen} / ${TERMS.length}　覚えた語 ${got}`],
       ['sort', '🗂️', '60秒仕分け', '科目を、資産・負債・資本・収益・費用の5つの箱へ。考えずに手が動けば、仕訳が速くなります。', B.sort ? '自己ベスト ' + B.sort : ''],
       ['pm', '➕', '足す？　引く？', '利益から現金へ直すとき、足すのか引くのか。キャッシュ・フロー計算書の、いちばんの急所です。', B.pm ? '自己ベスト ' + B.pm + ' / 10' : ''],
       ['num', '👂', '数字の聞き取り', '{{fifteen}} か {{fifty}} か。{{million}} か {{billion}} か。会議で困る数字だけを集めました。', B.num ? '自己ベスト ' + B.num + ' / 8' : '']
-    ].concat(nReal ? [['real', '📄', '本物の10-Kで穴埋め', `Amkorの年次報告書に実際に載っている${nReal}の文から、毎回8問。いちばん大事な言葉を埋めます。`, B.real ? '自己ベスト ' + B.real + ' / 8' : '']] : []);
+    ].concat(nReal ? [['real', '📄', '本物の文で穴埋め', `Amkorの年次報告書と四半期報告書に、実際に載っている${nReal}の文から、毎回8問。いちばん大事な言葉を埋めます。`, B.real ? '自己ベスト ' + B.real + ' / 8' : '']] : []);
     el.innerHTML = `<div class="games">${G.map(g => `<div class="game card"><h3>${g[1]} ${g[2]}</h3><p>${E(g[3])}</p>${g[4] ? `<p class="num small">${g[4]}</p>` : ''}<button class="btn btn-sun btn-sm" type="button" data-g="${g[0]}">始める</button></div>`).join('')}</div>`;
   };
   const F = { daily, sort: sorting, pm: plusminus, num: numbers, real };

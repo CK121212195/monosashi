@@ -171,6 +171,8 @@ function waterfall(rows, fmt, opt) {
       <span class="v">${o.t === 'tot' ? '' : o.v >= 0 ? '+' : '−'}${fmt(o.v)}${o.sub ? `<small>${o.sub}</small>` : ''}</span></li>`;
   }).join('') + '</ol>';
 }
+// 表の1行を、図の1行にする（英語・日本語・1つめの数字）
+const rowOf = tr => { const en = $('th .en', tr).textContent, j = $('th .ja', tr); return { en, ja: j ? j.textContent : '', v: num($('td.n', tr).textContent), term: term(en) ? en : '' }; };
 /* 縦棒の列：items=[{l:下の文字, v:値, s:上の文字, c:色}] */
 function columns(items, h, opt) {
   opt = opt || {};
@@ -333,18 +335,18 @@ FIG.bsv = el => {
   cl.innerHTML = G.l.map(g => `<button type="button" class="bsv-b ${cls(g[0])}" data-k="${g[0]}"></button>`).join('');
   const NOTE = {
     cash: x => `すぐ使えるお金です。短期投資と合わせると $${M(x.cash + x.sti)} million で、総資産の${pct((x.cash + x.sti) / x.t, 0)}。半導体の会社は、好不況の波と大きな設備投資に備えて、手元のお金を厚めに持つ傾向があります。`,
-    sti: () => '余っているお金を、国債や社債などで運用しているものです。現金同等物（満期まで3か月以内）より、少し長いものがここに入ります。',
+    sti: () => '余っているお金の運用です。注記6によると、中身は、社債・米国債・資産担保証券・コマーシャルペーパーなど。現金同等物（買った時点で、満期まで3か月以内のもの）より、少し長いものがここに入ります。',
     ar: x => `顧客から受け取る約束のお金。年間の売上に対して約${Math.round(x.ar / V('sales', yr) * 365)}日分です（期末の残高 ÷ 年間売上 × 365で計算）。まだ請求していない分（unbilled receivables）も含みます。`,
-    inv: x => `総資産の${pct(x.inv / x.t, 0)}だけ。モノを作る会社なのに小さいのは、<b>加工するウエハーが顧客の持ち物</b>で、ここに載らないからです。中身は主に、基板などの材料です。`,
-    oca: () => '前払費用や、これから戻ってくる税金など。1つずつは小さいものをまとめています。',
-    ppe: x => `総資産の<b>${pct(x.ppe / x.t, 0)}</b>。後工程の会社の正体は、この四角です。中身は、工場の建物と、組立・検査の装置。毎年大きな減価償却費（${yr === 0 ? '$' + M(V('dna')) + ' million' : 'PLを参照'}）を生みます。`,
-    onca: () => '借りた土地・建物を使う権利（使用権資産）、のれん、使い道が制限された現金などの合計です。',
+    inv: x => `総資産の${pct(x.inv / x.t, 0)}だけ。モノを作る会社なのに小さいのは、<b>加工するウエハーが顧客の持ち物</b>で、ここに載らないからです。中身は、原材料と購入部品です。`,
+    oca: () => 'おもに、先に払ったもの（前払いの資産）と、投資税額控除です。1つずつは小さいものを、まとめて1行にしています。',
+    ppe: x => `総資産の<b>${pct(x.ppe / x.t, 0)}</b>。後工程の会社の正体は、この四角です。中身は、工場の建物と、組立・検査の装置。減価償却費など（1年で $${M(V('dna', yr))} million）を生みます。`,
+    onca: () => '借りた土地・建物などを使う権利（使用権資産）、のれん、使い道が制限された現金と、その他の資産の合計です。その他の資産は、おもに繰延税金資産、設備の手付金、あとで返ってくる保証金です。',
     ap: () => '材料などの仕入先への、支払い前の代金です。',
     acc: () => '賃金・賞与・税金・利息など、発生したのにまだ払っていないもの。決算でいちばん手を動かす科目の1つです。',
     cxp: x => `届いた設備の、まだ払っていない代金。普通の買掛金と分けて、<b>独立した行</b>で示しています。それだけ設備投資が大きい会社だということです。`,
     ocl: () => '長期の借金のうち、1年以内に返す分などです。時間がたつと、下の Long-term debt からここへ移ってきます。',
     ltd: x => `1年より先に返す借金。短期の分と合わせた借金は $${M(V('debt_cur', yr) + x.ltd)} million で、手元の現金と短期投資（$${M(x.cash + x.sti)} million）より${V('debt_cur', yr) + x.ltd < x.cash + x.sti ? '少なく、差し引きでは「実質無借金」です' : '多くなっています'}。`,
-    oncl: () => '退職給付の負債、1年を超えるリース負債、その他の長期の負債です。その他の内訳は、10-Kの注記で確かめられます。',
+    oncl: () => '退職給付の負債、1年を超えるリース負債、その他の固定負債の合計です。その他の固定負債には、顧客からの前払いのうち、売上になるのが1年より先の分も入っています。',
     eq: x => `資産から負債を引いた残り＝株主の分です。総資産の${pct(x.eq / x.t, 0)}（日本でいう自己資本比率に近い数字。ここでは非支配株主の分も含みます）。`
   };
   function render() {
@@ -378,16 +380,17 @@ FIG.oneyear = el => {
   R.addEventListener('input', render); render(); return render;
 };
 
-/* ---------------- 図：設備の増減（ロールフォワード） ---------------- */
+/* ---------------- 図：表の行を、そのまま滝にする（data-src の表の tr[data-w]） ----------------
+   data-w：tot がつけば合計の棒。最後の語が色で、頭に - がつけば引く行（表では正の数） */
+FIG.wft = el => {
+  const rows = $$('#' + el.dataset.src + ' tr[data-w]'); if (!rows.length) return;
+  el.innerHTML = waterfall(rows.map(tr => { const o = rowOf(tr), p = tr.dataset.w.split(' '), c = p[p.length - 1]; if (c[0] === '-') o.v = -o.v; o.c = c.replace('-', ''); o.t = p.length > 1 ? 'tot' : ''; return o; }), v => M(v));
+};
+
+/* ---------------- 図：設備の増減（ロールフォワード。表 #tb-rf を読む） ---------------- */
 FIG.ppe = el => {
-  const b = V('ppe', 1), e = V('ppe'), pay = -V('cf_capex'), dp = V('cxp') - V('cxp', 1), da = V('dna'), oth = e - (b + pay + dp - da);
-  el.innerHTML = waterfall([
-    { en: 'Beginning balance', ja: '期首の残高（前期末）', v: b, t: 'tot', c: 'a' },
-    { en: 'Payments for PP&E', ja: '設備の代金の支払い（CF計算書から）', v: pay, c: 'a' },
-    { en: 'Change in capex payable', ja: '未払いで受け取った設備の増加分', v: dp, c: 'a' },
-    { en: 'Depreciation and amortization', ja: '減価償却費など', v: -da, c: 'x', term: 'depreciation' },
-    { en: 'Other, net', ja: '売却・補助金・為替など（差し引きで計算）', v: oth, c: 'n' },
-    { en: 'Ending balance', ja: '期末の残高', v: e, t: 'tot', c: 'a' }], v => M(v));
+  const rows = $$('#tb-rf tbody tr'), C = ['a', 'a', 'a', 'x', 'a', 'n', 'a']; if (!rows.length) return;
+  el.innerHTML = waterfall(rows.map((tr, i) => Object.assign(rowOf(tr), { t: tr.classList.contains('sum') ? 'tot' : '', c: C[i] })), v => M(v));
 };
 
 /* ---------------- 図：取得原価から純額まで（表 #tb-ppe を読む） ---------------- */
@@ -437,12 +440,13 @@ FIG.ratios = el => {
 
 /* ---------------- 図：100ドルのマス ---------------- */
 FIG.waffle = el => {
-  const s = V('sales'), P = [['x', 'Cost of sales', '売上原価（材料・人・設備の償却）', V('cogs')], ['l', 'SG&A', '販売費及び一般管理費', V('sga')], ['a', 'R&D', '研究開発費', V('rnd')], ['r', 'Income taxes', '税金費用', V('tax')], ['q', 'Net income', '当期純利益', V('ni')], ['n', 'Interest and other, net', '利息など（純額）', V('othnet')]];
+  // 売上原価の4つの内訳は、注記18（セグメント情報）の表から
+  const s = V('sales'), CS = 4, P = [['x1', 'Materials', '材料費', V('sg_mat')], ['x2', 'Labor', '人件費', V('sg_lab')], ['x3', 'Depreciation', '減価償却費', V('sg_dep')], ['x4', 'Other', 'そのほかの製造費用', V('sg_ocs')], ['l', 'SG&A', '販売費及び一般管理費', V('sga')], ['a', 'R&D', '研究開発費', V('rnd')], ['n', 'Interest and other, net', '利息など（純額）', V('othnet')], ['r', 'Income taxes', '税金費用', V('tax')], ['q', 'Net income', '当期純利益', V('ni')]];
   const raw = P.map(p => p[3] / s * 100), fl = raw.map(Math.floor); let rest = 100 - fl.reduce((a, b) => a + b, 0);
   raw.map((v, i) => [v - fl[i], i]).sort((a, b) => b[0] - a[0]).slice(0, rest).forEach(q => { fl[q[1]]++; });
   const cells = []; fl.forEach((n, i) => { for (let k = 0; k < n; k++) cells.push(i); });
   el.innerHTML = `<div class="waf"><div class="waf-g" role="img" aria-label="売上100ドルの内訳：${P.map((p, i) => p[2] + raw[i].toFixed(1) + 'ドル').join('、')}">${cells.map(i => `<i class="fill ${P[i][0]}" data-i="${i}"></i>`).join('')}</div>
-    <div class="waf-l">${P.map((p, i) => `<button type="button" data-i="${i}"><span class="dot ${p[0]}"></span><span><span class="en" lang="en">${p[1]}</span><small>${p[2]}${fl[i] ? '' : '（1マスに満たない）'}</small></span><span class="num">$${raw[i].toFixed(1)}</span></button>`).join('')}</div></div>`;
+    <div class="waf-l"><p class="gh"><span>${tBtn('cost of sales', 'Cost of sales')}　売上原価</span><span class="num">$${(V('cogs') / s * 100).toFixed(1)}</span></p>${P.map((p, i) => `<button type="button" data-i="${i}"${i < CS ? ' class="in"' : ''}><span class="dot ${p[0]}"></span><span><span class="en" lang="en">${p[1]}</span><small>${p[2]}${fl[i] ? '' : '（1マスに満たない）'}</small></span><span class="num">$${raw[i].toFixed(1)}</span></button>`).join('')}</div></div>`;
   const g = $('.waf-g', el);
   el.addEventListener('click', ev => { const b = ev.target.closest('[data-i]'); if (!b) return; const same = b.classList.contains('on'); $$('.waf-l button', el).forEach(x => x.classList.toggle('on', !same && x.dataset.i === b.dataset.i)); g.classList.toggle('dim', !same); $$('i', g).forEach(x => x.classList.toggle('hot', !same && x.dataset.i === b.dataset.i)); });
 };
@@ -556,11 +560,17 @@ FIG.cfwf = el => {
 };
 FIG.indirect = el => {
   const r = (en, ja, k, t) => ({ en, ja, v: V(k), c: V(k) >= 0 ? 'a' : 'l', term: t });
+  const keys = $$('#fs-cf tr[data-k]').map(tr => tr.dataset.k), shown = ['cf_ni', 'dna', 'cf_gain', 'cf_ar', 'cf_inv', 'cf_ap', 'cf_oncl'];
+  const rest = keys.slice(0, keys.indexOf('cfo')).filter(k => shown.indexOf(k) < 0), other = rest.reduce((a, k) => a + V(k), 0);
   el.innerHTML = waterfall([
     { en: 'Net income', ja: 'PLの当期純利益から出発', v: V('cf_ni'), t: 'tot', c: 'q', term: 'net income' },
     r('Depreciation and amortization', '費用だが、現金は出ていない → 足す', 'dna', 'depreciation'),
-    r('Deferred income taxes', '税金費用のうち、今年の納税ではない分を直す', 'cf_dt', 'deferred tax'),
-    r('Other adjustments and changes in assets and liabilities', 'ほかの調整と、売掛金・在庫・契約負債などの増減（まとめ）', 'cf_adj'),
+    r('Gain on disposal of fixed assets, net', '売却益は、投資活動の側に入れる → 引く', 'cf_gain', 'gain on disposal'),
+    r('Accounts receivable', '売ったのに、まだもらっていない分が増えた → 引く', 'cf_ar', 'accounts receivable'),
+    r('Inventories', '買った材料が、まだ残っている → 引く', 'cf_inv', 'inventory'),
+    r('Trade accounts payable', '仕入れたが、まだ払っていない分が増えた → 足す', 'cf_ap', 'accounts payable'),
+    r('Other non-current liabilities', '顧客からの前払いなどが増えた → 足す', 'cf_oncl', 'noncurrent'),
+    { en: 'All other items', ja: `ほかの${rest.length}行の合計`, v: other, c: other >= 0 ? 'a' : 'l' },
     { en: 'Net cash provided by operating activities', ja: '営業活動によるキャッシュ', v: V('cfo'), t: 'tot', c: 'a', term: 'net cash provided by' }], v => M(v));
 };
 FIG.fcf = el => {
@@ -638,8 +648,15 @@ FIG.dtl = el => {
 
 /* ---------------- 図：21%から実効税率まで（表 #tb-etr を読む） ---------------- */
 FIG.etr = el => {
-  const rows = $$('#tb-etr tbody tr'); if (!rows.length) return;
-  el.innerHTML = waterfall(rows.map(tr => { const v = num($('td[data-p]', tr).textContent), tot = tr.dataset.tot === '1'; return { en: $('th .en', tr).textContent, ja: $('th .ja', tr).textContent, v, t: tot ? 'tot' : '', c: tot ? 'q' : v < 0 ? 'a' : 'l' }; }), v => Math.abs(v).toFixed(1) + '%');
+  const rows = $$('#tb-etr tbody tr').filter(tr => $('td[data-p]', tr)); if (!rows.length) return;
+  const out = []; let rest = 0, n = 0;
+  rows.forEach(tr => {
+    const s = tr.dataset, v = num($('td[data-p]', tr).textContent), en = $('th .en', tr).textContent, ja = $('th .ja', tr).textContent;
+    if (s.tot) { if (out.length) out.push({ en: 'All other items', ja: `そのほか（${n}行の合計）`, v: rest, c: rest < 0 ? 'a' : 'l' }); out.push({ en, ja, v, t: 'tot', c: 'q' }); }
+    else if (s.f) out.push({ en: (s.g ? s.g + ': ' : '') + en, ja: (s.gj ? s.gj + '：' : '') + ja, v, c: v < 0 ? 'a' : 'l' });
+    else { rest += v; n++; }
+  });
+  el.innerHTML = waterfall(out, v => Math.abs(v).toFixed(1) + '%');
 };
 
 /* ---------------- 図：不確実な税務ポジションの2段階（仮の数字） ---------------- */
@@ -726,17 +743,46 @@ FIG.yield = el => {
   R.addEventListener('input', render); render();
 };
 
-/* ---------------- 図：売上の内訳（表を読む） ---------------- */
+/* ---------------- 図：内訳の横棒（表を読む） ----------------
+   data-u：数字のあとの単位。data-m="1"：千ドルの表を、百万ドルで見せる。合計の行があれば、割合も出す */
 FIG.mix = el => {
   const tb = $('#' + el.dataset.src); if (!tb) return;
-  const rows = $$('tbody tr:not(.sum)', tb).map(tr => ({ en: $('th .en', tr).textContent, ja: $('th .ja', tr) ? $('th .ja', tr).textContent : '', v: num($('td.n', tr).textContent) }));
-  const mx = Math.max.apply(null, rows.map(r => r.v)), u = el.dataset.u || '';
-  el.innerHTML = `<ol class="wf">${rows.map(r => `<li><span class="lb"><span class="en" lang="en">${esc(r.en)}</span><span class="ja">${esc(r.ja)}</span></span><span class="trk"><i class="br fill a" style="left:0;width:${r.v / mx * 100}%"></i></span><span class="v">${r.v.toLocaleString('en-US')}${u}</span></li>`).join('')}</ol>`;
+  const rows = $$('tbody tr:not(.sum)', tb).map(rowOf), sum = $('tbody tr.sum td.n', tb), u = el.dataset.u || '';
+  const mx = Math.max.apply(null, rows.map(r => Math.abs(r.v))), all = sum && rows.every(r => r.v >= 0) ? num(sum.textContent) : 0;
+  const f = v => (v < 0 ? '−' : '') + (el.dataset.m ? M(v, mx < 1e6 ? 1 : 0) : Math.abs(v).toLocaleString('en-US')) + u;
+  const sh = v => all ? `<small>${v / all < .005 ? '1%未満' : pct(v / all, 0)}</small>` : '';
+  el.innerHTML = `<ol class="wf">${rows.map(r => `<li><span class="lb"><span class="en" lang="en">${esc(r.en)}</span><span class="ja">${esc(r.ja)}</span></span><span class="trk"><i class="br fill ${r.v < 0 ? 'l' : 'a'}" style="left:0;width:${(Math.abs(r.v) / mx * 100).toFixed(2)}%"></i></span><span class="v">${f(r.v)}${sh(r.v)}</span></li>`).join('')}</ol>`;
+};
+
+/* ---------------- 図：10-Qの損益計算書（3か月と累計の列を切り替える） ---------------- */
+FIG.pq = el => {
+  const t = $('table', el); if (!t) return;
+  const b = d.createElement('div'), on = window.innerWidth < 640 ? 'a' : '';
+  b.innerHTML = seg([['', '両方'], ['a', '3か月だけ'], ['r', '累計だけ']], on); el.insertBefore(b, el.firstChild);
+  const show = v => { t.classList.toggle('only-a', v === 'a'); t.classList.toggle('only-r', v === 'r'); };
+  onSeg(b, show); show(on);
+};
+
+/* ---------------- 図：累計から、3か月だけを取り出す（表 #tb-ytd を読む） ---------------- */
+FIG.ytd = el => {
+  const R = $$('#tb-ytd tbody tr').map(tr => ({ k: tr.dataset.k, ja: $('th .ja', tr).textContent, v: $$('td.n', tr).map(td => Math.abs(num(td.textContent))) }));
+  if (!R.length) return;
+  const C = { yt_cfo: 'a', yt_capex: 'l', yt_dna: 'x' };
+  el.innerHTML = seg(R.map(r => [r.k, r.ja]), R[0].k) + '<div data-o></div><div class="say-box" aria-live="polite"></div>';
+  const show = k => {
+    const r = R.find(x => x.k === k), v = r.v, c = C[k];
+    $('[data-o]', el).innerHTML = waterfall([
+      { en: 'Six months ended June 30', ja: '1〜6月の累計（第2四半期の10-Qに載っている）', v: v[1], t: 'tot', c },
+      { en: 'Three months ended March 31', ja: '1〜3月（第1四半期の10-Qに載っている）', v: -v[0], c: 'n' },
+      { en: 'Three months ended June 30', ja: '4〜6月だけ（引き算で出す。このサイトの計算）', v: v[2], t: 'tot', c }], x => M(x));
+    $('.say-box', el).innerHTML = `<p>累計の $${M(v[1])} million を「4〜6月の数字」だと思いこむと、本当の $${M(v[2])} million の約${(v[1] / v[2]).toFixed(1)}倍に見えてしまいます。${k === 'yt_capex' ? '（出ていった現金なので、10-Qではカッコ付きの数字です）' : ''}</p>`;
+  };
+  onSeg(el, show); show(R[0].k);
 };
 
 /* ---------------- 図：文の部品・前から読む ---------------- */
 FIG.parts = el => {
-  const K = { 'p-what': ['何が', 'この文の主語。まず「どの行の話か」をつかみます。'], 'p-how': ['どう動いた', '動詞と数字。increased / decreased / was のどれかがほとんどです。'], 'p-when': ['いつと比べて', '比べる相手。compared to、from、versus が目印です。'], 'p-why': ['なぜ', '主な理由。primarily due to、driven by、as a result of が目印。経営者がいちばん伝えたい部分です。'], 'p-off': ['逆向きの要因', 'partially offset by、offset in part by が目印。良い話の裏にある、悪い話（またはその逆）を探せます。'] };
+  const K = { 'p-what': ['何が', 'この文の主語。まず「どの行の話か」をつかみます。'], 'p-how': ['どう動いた', '動詞と数字。increased / decreased / was のどれかがほとんどです。'], 'p-when': ['いつ・いつと比べて', '期間と、比べる相手。for the … ended（〜までの期間）、compared to、from が目印です。'], 'p-why': ['なぜ', '主な理由。primarily due to、driven by、as a result of が目印。経営者による説明の、中心になる部分です。'], 'p-off': ['逆向きの要因', 'partially offset by、offset in part by が目印。良い話の裏にある、悪い話（またはその逆）を探せます。'] };
   const box = d.createElement('div'); box.className = 'say-box'; box.setAttribute('aria-live', 'polite'); box.innerHTML = '<p>色のついた部分を押すと、その部品の役割が出ます。</p>'; el.appendChild(box);
   el.addEventListener('click', ev => { const s = ev.target.closest('.sent span'); if (!s) return; $$('.sent span', el).forEach(x => x.classList.toggle('on', x === s)); const c = Object.keys(K).find(k => s.classList.contains(k)); box.innerHTML = `<p><b>${K[c][0]}</b>　${K[c][1]}</p>`; });
 };

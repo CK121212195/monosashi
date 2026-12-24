@@ -607,7 +607,7 @@ routes.home = () => {
     <a class="mode card" href="#words"><span class="mode-ic">⭐</span><h2>単語帳と復習</h2><p>☆で入れた語と、間違えた問題の語を、忘れかけた頃に出し直します（間隔反復）。 <span class="badge" data-due hidden></span></p></a>
     <a class="mode card" href="/eigo/maekara/"><span class="mode-ic">🎬</span><h2>動画：前から読む4ステップ</h2><p>返り読みのクセを直す約17分の解説動画。スラッシュ・ツッコミ・映像化・音読の4ステップと、単語は分かるのに意味がズレる原因TOP4を、練習問題つきで。</p></a>
     <a class="mode card" href="/eigo/listen/"><span class="mode-ic">🎧</span><h2>聞き流しリスニング</h2><p>英検2級・準1級の単語と、熟語・長文を、英語 → 日本語 → 英語の順に耳で覚える音声（全31本・約16時間半）。単語は例文つきと例文なしの2種類。ジョギングや通勤中に、再生を押すだけで聞き続けられます。</p></a>
-    <a class="mode card mode-wide" href="/eigo/usgaap/"><span class="mode-ic">📊</span><h2>特設：US-GAAPの英語</h2><p>本物の年次報告書（Form 10-K）を教材に、BS・PL・キャッシュフローから税務、半導体の後工程まで。さわれる図解と音声、用語305語、ミニゲームつき。経理・財務の実務で英語が要る人に。</p></a>
+    <a class="mode card mode-wide" href="/eigo/usgaap/"><span class="mode-ic">📊</span><h2>特設：US-GAAPの英語</h2><p>本物の年次報告書（Form 10-K）を教材に、BS・PL・キャッシュフローから税務、半導体の後工程まで。さわれる図解と音声、用語310語、ミニゲームつき。経理・財務の実務で英語が要る人に。</p></a>
   </section>
 
   <section class="features">
