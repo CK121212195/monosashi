@@ -493,7 +493,7 @@ top|n|いちばん上・上位；頂上|tɑːp|242
 burn|v|燃やす・焼く；燃える|bɜːrn|243
 the|det|その（すでに分かっている、特定のものを指す）|ðə|t100
 contract|n|契約；（名詞の前で）受託の・請負の（contract foundry＝受託製造の工場）|ˈkɑːntrækt|t141
-accrual|n|見越し計上（発生したが、まだ払っていない費用を計上すること）|əˈkruːəl|t82
+accrual|n|見越計上（発生したが、まだ払っていない費用を計上すること）|əˈkruːəl|t82
 accrued|adj|発生したが、まだ払っていない|əˈkruːd|t152
 actuary|n|アクチュアリー（年金や保険の数理の専門家）|ˈæktʃueri|t41
 adjustment|n|調整・修正|əˈdʒʌstmənt|t115

@@ -26,7 +26,8 @@ const TOPICS = {
   society: { ja: '社会・ビジネス', c: 'teal' },
   science: { ja: '環境・科学', c: 'leaf' },
   health:  { ja: '健康・医療', c: 'rose' },
-  edu:     { ja: '教育・文化', c: 'grape' }
+  edu:     { ja: '教育・文化', c: 'grape' },
+  usgaap:  { ja: 'US-GAAP・英文会計', c: 'teal' }
 };
 const CATS = {
   vocab:   '語彙',
@@ -55,7 +56,7 @@ const Store = {
     d.read = d.read || {};   // 長文ID -> {score, total, wpm, t}
     d.set = Object.assign({ accent: 'us', rate: 1, hover: true }, d.set || {});
     d.gram = d.gram || {};   // 文法単元ID -> 学習済みの印
-    d.vq = d.vq || {};       // 単語4択：見出し語 -> {n:回数, c:正解数, s:連続正解, last:正誤, t:時刻}
+    d.vq = d.vq || {};       // 単語4択：見出し語（US-GAAPの語は g:見出し語） -> {n:回数, c:正解数, s:連続正解, last:正誤, t:時刻}
     d.srch = Array.isArray(d.srch) ? d.srch : [];   // 単語検索の履歴：[{q:語, f:収録なら1, t:時刻}]（新しい順）
     return d;
   },
@@ -344,25 +345,64 @@ function sayText(text, opt) {
   if (DICT[key] && audioSrc(key, 'w')) return Player.play(key, 'w', opt);
   return Player.play(text, 's', opt);
 }
-/* ---------------- 特設ページ「US-GAAPの英語」の用語 ----------------
-   サイト全体の辞書（DICT）には入れない（単語4択や収録語数に混ざらないように）。
-   単語帳に、そのページの語（s:'usgaap'）か辞書に無い語が入っているときだけ読み込み、意味と発音記号を出す。 */
-let XT = null, xtLoading = null;
-const xtNeeded = () => !XT && Object.entries(Store.d.words).some(([k, v]) => v.s === 'usgaap' || !DICT[k]);
-function loadXT() {
-  const get = src => new Promise(res => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = res; document.head.appendChild(s); });
-  if (!xtLoading) xtLoading = Promise.all([get('usgaap/terms.js?v=1'), get('usgaap/words.js?v=2')]).then(() => {   // 読み込みに失敗しても、意味の表示なしで動かす
-    XT = Object.create(null);
-    // words.js（単語と言い回し）→ terms.js（用語）の順に入れ、同じ語は用語を優先する。au：品詞ごとの読みの音声がある語の、音声の名前
-    (window.EIGO.UGWORDS || '').trim().split('\n').forEach(l => { const a = l.split('|'); if (a.length > 3) XT[normText(a[0]).toLowerCase()] = { w: a[0], p: a[1], ipa: a[3], ja: a[2], au: a[5] ? a[0] + ' (' + a[1] + ')' : '' }; });
-    (window.EIGO.USGAAP || []).forEach(a => { XT[normText(a[0]).toLowerCase()] = { w: a[0], ipa: a[1], ja: a[4], au: (window.EIGO.UGAUDIO || {})[a[0]] }; });
+/* ---------------- US-GAAPの語（特設ページと共通のデータ） ----------------
+   DICT には混ぜず、見出しの頭に「g:」をつけて別の語として扱う（balance の「均衡」と「残高」のように、ふだんの意味と会計での意味を分けて出題するため）。
+   ・usgaap/cards.js：単語4択に出す語の一覧。語数や見出しを出すのに要るので、最初に読み込む
+   ・usgaap/terms.js・words.js・look.js：意味・発音記号・例文と、その引き方。要る画面を開いたときに読み込む（loadUG） */
+const isG = k => k.startsWith('g:');
+const lowWord = w => normText(w).toLowerCase();
+const UGC = Object.create(null);   // 'g:見出し' -> {w:見出し, k:種, m:4択で見せる意味（空なら、辞書の1つめの意味）}
+const UGSAME = new Set();          // 2級・準1級の一覧にある語と意味が同じ用語（別の1枚にせず、その語の答えの画面でメモと例文を見せる）
+(E.UGCARDS || '').trim().split('\n').forEach(l => {
+  const [w, k, m] = l.split('|'); if (!w) return;
+  if (k === '=') UGSAME.add(w); else UGC['g:' + w] = { w, k, m: m || '' };
+});
+let UG = null, UGI = null, ugLoading = null;   // UG：look.js の引き方　　UGI：小文字の見出し -> 見出し
+const addJS = src => new Promise(res => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = res; document.head.appendChild(s); });
+function loadUG() {
+  if (!ugLoading) ugLoading = Promise.all([addJS('usgaap/terms.js?v=1'), addJS('usgaap/words.js?v=3')]).then(() => addJS('usgaap/look.js?v=1')).then(() => {
+    const L = window.UGL;
+    if (!L || !L.TERMS.length || L.SENT.length < 2) { ugLoading = null; return; }   // 読み込めなかったら、US-GAAPの語なしで動かす（次に開いたときに、もう一度試す）
+    UGI = Object.create(null);
+    Object.values(L.WD).forEach(e => { if (e.w) UGI[lowWord(e.w)] = e.w; });
+    L.TERMS.forEach(t => { UGI[lowWord(t.w)] = t.w; });   // 同じつづりは、用語集を優先
+    UG = L;
   });
-  return xtLoading;
+  return ugLoading;
 }
-// 単語帳の語を引く。US-GAAPのページで入れた語は、そのページの意味を優先する（単語帳の画面だけ。長文などでは、いつもの辞書が先）
-const wordOf = k => { const v = Store.d.words[k], x = XT && XT[k]; return (v && v.s === 'usgaap' && x) || DICT[k] || x || null; };
-const entryOf = k => /^#\/?words/.test(location.hash) ? wordOf(k) : DICT[k] || (XT && XT[k]) || null;
-
+// US-GAAPの語を引く（k は 'g:見出し'。g: なし・小文字でもよい）
+const UGPOS = { n: '名', v: '動', a: '形', d: '句', k: '略', s: '句' };
+const ugMemo = new Map();
+function ugOf(k) {
+  if (!UG) return null;
+  const w = isG(k) ? k.slice(2) : k;
+  if (ugMemo.has(w)) return ugMemo.get(w);
+  let i = UG.info(w), r = null;
+  if (!i || i.w !== w) i = UGI[lowWord(w)] ? UG.info(UGI[lowWord(w)]) : null;
+  if (i) {
+    const c = UGC['g:' + i.w], d = DICT[lowWord(i.w)];
+    const pos = c && !(c.k === 'd' && !i.w.includes(' ')) ? UGPOS[c.k] : POS[i.p] || (c ? '副' : d ? POS[d.p] : '') || '';
+    r = { g: 'g:' + i.w, w: i.w, pos, ipa: i.ipa, ja: i.ja, m: c && c.m || i.ja.split('；')[0], note: i.note || '', ex: i.ex || '', exja: i.exja || '', c: i.c || '', au: lowWord((E.UGAUDIO || {})[i.au] || i.au), card: !!c };
+  }
+  ugMemo.set(w, r); return r;
+}
+// ふだんの意味（DICT）のうち、US-GAAPの語の説明に入っていないものがあれば返す（balance：均衡・バランス）
+function plainAlt(e) {
+  const d = /[A-Z]{2}/.test(e.w) ? null : DICT[lowWord(e.w)];
+  return d && d.ja.replace(/（[^）]*）/g, '').split(/[・、,／；]/).some(x => x && !e.ja.includes(x)) ? d : null;
+}
+// 英文のどの語にもカーソルを合わせられるようにする（US-GAAPの例文と問題。会計での意味が出る）
+function ugText(text, blank) {
+  let h = '', p = 0;
+  UG.units(text).forEach(u => { h += esc(text.slice(p, u.s)) + `<span class="w" data-k="${esc('g:' + UG.info(u.k).w)}">${esc(text.slice(u.s, u.e))}</span>`; p = u.e; });
+  return (h + esc(text.slice(p))).split('___').join(blank || '<span class="blank">&nbsp;</span>');
+}
+// 単語帳に、US-GAAPの語（s:'usgaap'）か辞書に無い語が入っているときは、その意味を出すために読み込む
+const ugNeeded = () => !UG && Object.entries(Store.d.words).some(([k, v]) => v.s === 'usgaap' || !DICT[k]);
+// 単語帳の語を引く。US-GAAPの語として入れたものは、その意味を優先する（単語帳の画面だけ。長文などでは、いつもの辞書が先）
+const wordOf = k => { const v = Store.d.words[k], x = UG && UGI[k] ? ugOf(UGI[k]) : null; return (v && v.s === 'usgaap' && x) || DICT[k] || x || null; };
+const entryOf = k => isG(k) ? ugOf(k) : /^#\/?words/.test(location.hash) ? wordOf(k) : DICT[k] || ugOf(k);
+const playWord = (k, opt) => Player.play((entryOf(k) || {}).au || k, 'w', opt || {});
 /* ---------------- ポップオーバー ---------------- */
 const pop = document.createElement('div');
 pop.className = 'pop'; pop.setAttribute('role', 'dialog'); pop.hidden = true;
@@ -371,6 +411,7 @@ let popFor = null, popTimer = 0, hideTimer = 0;
 
 function entryHTML(key, surface, idiomKey) {
   const e = entryOf(key);
+  if (e && e.g) return ugPopHTML(e, surface);
   let h = '';
   if (idiomKey && DICT[idiomKey]) {
     const ie = DICT[idiomKey];
@@ -386,11 +427,31 @@ function entryHTML(key, surface, idiomKey) {
     <div class="pop-btns">
       <button class="ib" data-play="${esc(key)}" title="発音を聞く">🔊</button>
       <button class="ib" data-play="${esc(key)}" data-slow="1" title="ゆっくり聞く">🐢</button>
-      <button class="ib ${Store.d.words[key] ? 'on' : ''}" data-save="${esc(key)}" title="単語帳に入れる">${Store.d.words[key] ? '★' : '☆'}</button>
+      <button class="ib ${inBook(key) ? 'on' : ''}" data-save="${esc(key)}" title="単語帳に入れる">${inBook(key) ? '★' : '☆'}</button>
     </div></div>
     <div class="pop-ipa" data-ipa="${esc(key)}">${e.ipa ? '<span class="ipa">/' + esc(e.ipa) + '/</span>' : ''}</div>
     <div class="pop-ja"><span class="pos">${esc(POS[e.p] || e.p || '')}</span>${esc(e.ja)}</div>`;
   return h + entryAlerts(key);
+}
+// US-GAAPの語のふきだし：意味・メモ・例文を、その場で確かめられるようにする
+// 答える前の穴埋めの文から引いたときは、選択肢の語が入った例文とメモを、ポップアップに出さない（答えが見えてしまうため）
+function spoils(t) {
+  const q = t && quiz && popFor && popFor.closest('.qwrap .qtext') && quiz.res[quiz.i] === undefined ? quiz.list[quiz.i] : null;
+  return !!q && q.o.some(o => /[A-Za-z]/.test(o) && new RegExp('(^|[^A-Za-z])' + normText(o).replace(/[^A-Za-z0-9 ]/g, '\\$&') + '([^A-Za-z]|$)', 'i').test(normText(t)));
+}
+function ugPopHTML(e, surface) {
+  const k = e.g, on = inBook(k), alt = plainAlt(e), x = exOf(k);
+  return `<div class="pop-head">
+    <div><div class="pop-w">${esc(e.w)} ${e.card || e.c ? '<span class="pill pill-teal">US-GAAP</span>' : ''}</div>${surface && lowWord(surface) !== lowWord(e.w) ? `<span class="pop-form">${esc(surface)} → 見出し語</span>` : ''}</div>
+    <div class="pop-btns">
+      <button class="ib" data-play="${esc(k)}" title="発音を聞く">🔊</button>
+      <button class="ib" data-play="${esc(k)}" data-slow="1" title="ゆっくり聞く">🐢</button>
+      <button class="ib ${on ? 'on' : ''}" data-save="${esc(k)}" title="単語帳に入れる">${on ? '★' : '☆'}</button>
+    </div></div>
+    <div class="pop-ipa" data-ipa="${esc(k)}">${e.ipa ? '<span class="ipa">/' + esc(e.ipa) + '/</span>' : ''}</div>
+    <div class="pop-ja"><span class="pos">${esc(e.pos)}</span>${esc(e.ja)}</div>
+    ${e.note && !spoils(e.note) ? `<div class="pop-note">${esc(e.note)}</div>` : ''}${alt ? `<div class="pop-note">ふだんの意味：${esc(alt.ja)}</div>` : ''}
+    ${x && spoils(x.plain) ? '<div class="pop-note">例文は、答えたあとに出ます（選択肢の語が入っているため）。</div>' : x ? `<div class="pop-ex"><button class="ib sm" data-say="${esc(x.plain)}" title="例文を聞く">🔊</button><p><span lang="en">${esc(x.pre)}<b>${esc(x.hl)}</b>${esc(x.post)}</span><br>${esc(x.ja)}</p></div>` : ''}`;
 }
 // 発音とつづりの注意（ポップアップと検索結果で共通）。links：紛らわしい語の解説ページへのリンクを付ける
 function entryAlerts(key, links) {
@@ -465,7 +526,7 @@ document.addEventListener('click', async ev => {
   const play = t.closest('[data-play]');
   if (play) {
     const key = play.dataset.play;
-    const r = Player.play((entryOf(key) || {}).au || key, 'w', { slow: !!play.dataset.slow, btn: play, acc: play.dataset.acc });
+    const r = playWord(key, { slow: !!play.dataset.slow, btn: play, acc: play.dataset.acc });
     const ipaBox = $(`.pop [data-ipa="${CSS.escape(key)}"]`);
     if (ipaBox && r.kind !== 'stopped') {
       const e = entryOf(key) || {};
@@ -485,8 +546,8 @@ document.addEventListener('click', async ev => {
     const ctx = holder ? holder.dataset.ctx || '' : '';
     const e0 = entryOf(key);
     toggleWord(key, ctx);
-    const on = !!Store.d.words[key];
-    $$(`[data-save="${CSS.escape(key)}"]`).forEach(b => { b.classList.toggle('on', on); if (b.classList.contains('ib')) b.textContent = on ? '★' : '☆'; });
+    const on = inBook(key);
+    $$('[data-save]').filter(b => bookKey(b.dataset.save) === bookKey(key)).forEach(b => { b.classList.toggle('on', on); if (b.classList.contains('ib')) b.textContent = on ? '★' : '☆'; });
     toast(on ? `「${e0 ? e0.w : key}」を単語帳に入れました` : '単語帳から外しました');
     return;
   }
@@ -498,14 +559,21 @@ window.addEventListener('resize', hidePop);
 
 /* ---------------- 単語帳（間隔反復） ---------------- */
 const BOX_DAYS = [0, 1, 3, 7, 16, 35];
+// 単語帳の見出し：US-GAAPの語（g:…）は、特設ページと同じく、小文字の見出し語に s:'usgaap' の印をつけて入れる
+const bookKey = k => isG(k) ? lowWord(k.slice(2)) : k;
+const inBook = k => !!Store.d.words[bookKey(k)];
+const bookNew = (key, ctx) => Object.assign({ box: 0, due: Date.now(), ctx: ctx || '', added: Date.now() }, isG(key) ? { s: 'usgaap' } : {});
 function toggleWord(key, ctx) {
-  if (Store.d.words[key]) delete Store.d.words[key];
-  else Store.d.words[key] = { box: 0, due: Date.now(), ctx: ctx || '', added: Date.now() };
+  const k = bookKey(key);
+  if (Store.d.words[k]) delete Store.d.words[k];
+  else Store.d.words[k] = bookNew(key, ctx);
   Store.save(); updateBadges();
 }
 function addWord(key, ctx) {
-  if (!DICT[key] || Store.d.words[key]) return;
-  Store.d.words[key] = { box: 0, due: Date.now(), ctx: ctx || '', added: Date.now() };
+  const k = bookKey(key), v = Store.d.words[k];
+  if (v) { if (isG(key) && v.s !== 'usgaap') { v.s = 'usgaap'; Store.save(); } return; }   // ふだんの意味で入っている語は、両方の意味を出すようにする
+  if (!isG(key) && !DICT[key]) return;
+  Store.d.words[k] = bookNew(key, ctx);
   Store.save();
 }
 function dueWords() { const now = Date.now(); return Object.entries(Store.d.words).filter(([, v]) => v.due <= now).map(([k]) => k); }
@@ -519,6 +587,8 @@ function toast(msg) {
 }
 function topicPill(tp) { const t = TOPICS[tp] || { ja: tp, c: 'sky' }; return `<span class="pill pill-${t.c}">${esc(t.ja)}</span>`; }
 function lvPill(lv) { return `<span class="pill ${lv === 'A' ? 'pill-lvA' : 'pill-lvB'}" title="${esc(LV[lv].toeic)}">${LV[lv].short} ${esc(LV[lv].ja)}</span>`; }
+// 会計の用語の難しさは英検の級では測れないので、US-GAAPの問題には「標準・難しめ」と出す
+const lvPillUg = lv => `<span class="pill pill-lv${lv}">${LV[lv].short} ${lv === 'A' ? '難しめ' : '標準'}</span>`;
 const CHEER_OK = ['Nice! その調子です', 'Great! 語感が育っています', 'Perfect! 本番でも取れる1問', 'Excellent! 着実に積み上がっています', 'Well done! この1問は自分のものです'];
 const CHEER_NG = ['惜しい！ここで出会えたのが収穫です', '大丈夫。今ここで覚えれば本番で取れます', 'ナイスチャレンジ！解説で一気に定着させましょう', '間違えた問題ほど記憶に残ります。解説へどうぞ'];
 const pickOne = a => a[Math.floor(Math.random() * a.length)];
@@ -600,7 +670,7 @@ routes.home = () => {
   </section>
 
   <section class="modes">
-    <a class="mode card mode-hot" href="#vocab"><span class="mode-ic">⚡</span><h2>単語4択</h2><p>英検2級・準1級・1級・熟語の${Object.values(vLists()).reduce((s, a) => s + a.length, 0).toLocaleString()}語を4択で。答えるたびに発音（米・英）と例文（和訳・音声つき）を確認でき、間違えた語は単語帳で復習できます。</p></a>
+    <a class="mode card mode-hot" href="#vocab"><span class="mode-ic">⚡</span><h2>単語4択</h2><p>英検2級・準1級・共通テストの語とUS-GAAPの用語をまとめた「総合」${vLists().M.length.toLocaleString()}語と、英検1級、熟語。あわせて${vTotal().toLocaleString()}語を4択で。答えるたびに発音（米・英）と例文（和訳・音声つき）を確認でき、間違えた語は単語帳で復習できます。</p></a>
     <a class="mode card" href="#cloze"><span class="mode-ic">✏️</span><h2>穴埋め問題</h2><p>語彙・熟語・文法・紛らわしい語の4分野 ${cz.length}問。選択肢すべての意味と、ほかの選択肢が「なぜ違うか」まで解説します。</p></a>
     <a class="mode card" href="#reading"><span class="mode-ic">📰</span><h2>長文読解</h2><p>投資・金利・暗号資産・AI・アート・映画など ${ps.length}本（計 約${words.toLocaleString()}語）。根拠の一文をハイライトし、読む速さ（語/分）も測れます。</p></a>
     <a class="mode card" href="#grammar"><span class="mode-ic">📘</span><h2>文法解説</h2><p>高校文法の全範囲から、TOEIC上級の語法、難関大・東大レベルの読解・和訳・英作文まで${GRAM.length}単元。演習${GQ.length}問つき。</p></a>
@@ -608,7 +678,7 @@ routes.home = () => {
     <a class="mode card" href="#words"><span class="mode-ic">⭐</span><h2>単語帳と復習</h2><p>☆で入れた語と、間違えた問題の語を、忘れかけた頃に出し直します（間隔反復）。 <span class="badge" data-due hidden></span></p></a>
     <a class="mode card" href="/eigo/maekara/"><span class="mode-ic">🎬</span><h2>動画：前から読む4ステップ</h2><p>返り読みのクセを直す約17分の解説動画。スラッシュ・ツッコミ・映像化・音読の4ステップと、単語は分かるのに意味がズレる原因TOP4を、練習問題つきで。</p></a>
     <a class="mode card" href="/eigo/listen/"><span class="mode-ic">🎧</span><h2>聞き流しリスニング</h2><p>英検2級・準1級の単語と、熟語・長文を、英語 → 日本語 → 英語の順に耳で覚える音声（全31本・約16時間半）。単語は例文つきと例文なしの2種類。ジョギングや通勤中に、再生を押すだけで聞き続けられます。</p></a>
-    <a class="mode card mode-wide" href="/eigo/usgaap/"><span class="mode-ic">📊</span><h2>特設：US-GAAPの英語</h2><p>本物の年次報告書（Form 10-K）を教材に、BS・PL・キャッシュフローから税務、半導体の後工程まで。さわれる図解と音声、用語310語、ミニゲームつき。経理・財務の実務で英語が要る人に。</p></a>
+    <a class="mode card mode-wide" href="/eigo/usgaap/"><span class="mode-ic">📊</span><h2>特設：US-GAAPの英語</h2><p>本物の年次報告書（Form 10-K）を教材に、BS・PL・キャッシュフローから税務、半導体の後工程まで。さわれる図解と音声、用語310語、ミニゲームつき。ここの用語と単語は、単語4択と穴埋めにも出てきます。経理・財務の実務で英語が要る人に。</p></a>
     <a class="mode card mode-wide" href="/eigo/usgaap/movie/"><span class="mode-ic">🎞️</span><h2>動画：『ウエハー1枚の大冒険』</h2><p>US-GAAPの特設ページの内容を、物語で学ぶ動画（全11章・約75分）。ピヨとシリコが、本物の Form 10-K を旅します。BS・PL・キャッシュフロー、税金、為替、長い英文の読み方、決算の英会話まで。</p></a>
   </section>
 
@@ -626,7 +696,7 @@ routes.home = () => {
     <h2 class="sec-title">レベル構成</h2>
     <p>穴埋め・長文の全${(nA + nB)}問のうち、<b>${LV.B.short}（${LV.B.ja}／${LV.B.toeic}）が${100 - pctA}%</b>、<b>${LV.A.short}（${LV.A.ja}／${LV.A.toeic}）が${pctA}%</b>です。穴埋めの「おまかせ」出題も、この比率（約85：15）で組み立てます。</p>
     <div class="lvbar"><span class="lvbar-b" style="width:${100 - pctA}%">${LV.B.short} ${100 - pctA}%</span><span class="lvbar-a" style="width:${pctA}%">${pctA}%</span></div>
-    <p class="muted small">※ レベル区分は、英検・TOEICの公開情報をもとに当サイトが判断した目安です。各試験の公式問題ではありません。文法解説の演習（${GQ.length}問）は土台づくりが目的のため、この比率には含めていません。</p>
+    <p class="muted small">※ レベル区分は、英検・TOEICの公開情報をもとに当サイトが判断した目安です。各試験の公式問題ではありません。文法解説の演習（${GQ.length}問）は土台づくりが目的のため、この比率には含めていません。US-GAAP・英文会計の穴埋め（${cz.filter(q => q.tp === 'usgaap').length}問）は、会計の用語が中心で級では測れないため、標準をLv.B、難しめをLv.Aに数えています。</p>
     <div class="topic-chips">${Object.keys(TOPICS).filter(t => topicCount[t]).map(t => `${topicPill(t)}<small>${topicCount[t]}</small>`).join(' ')}</div>
   </section>`;
   srchBind('hsrch');
@@ -635,9 +705,10 @@ function wordCount(p) { return p.body.join(' ').split(/\s+/).filter(Boolean).len
 
 /* ---------------- 穴埋め ---------------- */
 let quiz = null;
-routes.cloze = () => {
+routes.cloze = tp => {
   const cz = E.CLOZE || [];
-  const last = Store.d.set.cloze || { n: 10, lv: 'mix', cat: 'all', tp: 'all', wrong: false };
+  let last = Store.d.set.cloze || { n: 10, lv: 'mix', cat: 'all', tp: 'all', wrong: false };
+  if (tp && cz.some(q => q.tp === tp)) last = { n: last.n, lv: 'mix', cat: 'all', tp, wrong: false };   // #cloze/usgaap のように、題材を選んだ状態で開く
   const wrongCount = cz.filter(q => Store.d.q[q.id] && Store.d.q[q.id].last === 0).length;
   const catCount = c => cz.filter(q => q.cat === c).length;
   view().innerHTML = `
@@ -681,11 +752,21 @@ routes.cloze = () => {
       if (list.length < s.n) list = list.concat(order(pool.filter(q => !list.includes(q))).slice(0, s.n - list.length));
     } else list = order(pool.filter(q => q.lv === s.lv)).slice(0, s.n);
     if (!list.length) { toast('条件に合う問題がありません。条件をゆるめてください'); return; }
-    quiz = { list, i: 0, res: [] };
-    renderQ();
+    const start = () => { quiz = { list, i: 0, res: [] }; renderQ(); };
+    // US-GAAPの問題は、会計での意味を出すために、特設ページの辞書を読み込んでから始める
+    if (!UG && list.some(q => q.tp === 'usgaap')) { const h0 = location.hash; loadUG().then(() => { if (location.hash === h0) start(); }); } else start();
   });
 };
-function optMeaning(o) {
+// 問題文・正解の文：どの単語にもカーソルを合わせられるようにする（US-GAAPの問題は、会計での意味を出す）
+const qSay = (q, t, blank) => q.tp === 'usgaap' && UG ? ugText(t, blank) : renderText(t, blank ? { blank } : {});
+function optMeaning(o, q) {
+  if (!q || q.tp !== 'usgaap' || !UG) return optDict(o);
+  const us = UG.units(o), hit = u => { const e = u && ugOf('g:' + UG.info(u.k).w); return e ? { key: e.g, e } : null; };
+  if (us.length === 1 && us[0].s === 0 && us[0].e === o.length) { const h = hit(us[0]); if (h) return h; }
+  // 見出しの前後に短い語がついただけのもの（at a point in time、sign off on、to assess）は、その見出しの意味を出す
+  return optDict(o) || hit(us.find(u => (o.slice(u.s, u.e).includes(' ') || /^to /.test(o)) && (o.slice(0, u.s) + ' ' + o.slice(u.e)).trim().split(/\s+/).every(w => /^(to|at|a|on)$/.test(w)) && u.e - u.s > 2));
+}
+function optDict(o) {
   // 選択肢の語句を辞書で引く（熟語→単語の順）
   const low = o.toLowerCase().replace(/’/g, "'");
   if (DICT[low]) return { key: low, e: DICT[low] };
@@ -693,7 +774,7 @@ function optMeaning(o) {
   if (words.length > 1) {
     const cand = candidates(words[0]);
     for (const c of cand) { const k = [c].concat(words.slice(1)).join(' '); if (DICT[k]) return { key: k, e: DICT[k] }; }
-    return null;
+    return DICT['be ' + low] ? { key: 'be ' + low, e: DICT['be ' + low] } : null;
   }
   const hit = lookup(o);
   return hit ? { key: hit.key, e: hit.e } : null;
@@ -706,7 +787,7 @@ function renderQ() {
   if (!quiz.order[quiz.i]) quiz.order[quiz.i] = shuffle(q.o.map((o, i) => i));
   const opts = quiz.order[quiz.i].map(i => ({ o: q.o[i], i }));
   const meta = q.unit ? `<span class="pill pill-teal">${esc(q.unit)}</span>` : `${topicPill(q.tp)} <span class="pill pill-line">${CATS[q.cat]}</span>`;
-  const lvTag = q.ulv === 'ADV' ? glvPill('ADV') : lvPill(q.lv);
+  const lvTag = q.ulv === 'ADV' ? glvPill('ADV') : q.tp === 'usgaap' ? lvPillUg(q.lv) : lvPill(q.lv);
   view().innerHTML = `
   <section class="qwrap">
     <div class="qtop">
@@ -714,7 +795,7 @@ function renderQ() {
       <div class="qmeta"><span class="qnum">${quiz.i + 1} / ${n}</span> ${lvTag} ${meta}</div>
     </div>
     <div class="qcard card" data-ctx="${esc(qFull(q))}">
-      ${q.unit ? qKind(q) : ''}<p class="qtext">${q.unit ? qText(q, '<span class="blank" id="blank">&emsp;&emsp;&emsp;</span>') : renderText(q.q, { blank: '<span class="blank" id="blank">&emsp;&emsp;&emsp;</span>' })}</p>
+      ${q.unit ? qKind(q) : ''}<p class="qtext">${q.unit ? qText(q, '<span class="blank" id="blank">&emsp;&emsp;&emsp;</span>') : qSay(q, q.q, '<span class="blank" id="blank">&emsp;&emsp;&emsp;</span>')}</p>
       <div class="opts">${opts.map(({ o, i }, k) => `<button class="opt" data-i="${i}"><span class="opt-k">${k + 1}</span><span class="opt-t">${esc(o)}</span></button>`).join('')}</div>
       <div id="fb"></div>
     </div>
@@ -737,11 +818,11 @@ function answerQ(i) {
   // 間違えたら、正解の語を単語帳へ自動で入れる
   const full = q.unit ? qFull(q) : q.q.replace('___', q.o[q.a]);
   // 和訳を選ぶ問題・誤りを選ぶ問題では、選択肢は単語ではないので単語帳に入れない
-  const hit = q.fix || !/[A-Za-z]/.test(q.o[q.a]) ? null : optMeaning(q.o[q.a]);
+  const hit = q.fix || !/[A-Za-z]/.test(q.o[q.a]) ? null : optMeaning(q.o[q.a], q);
   if (!ok && hit) addWord(hit.key, full);
   const rows = quiz.order[quiz.i].map(k => {
     const o = q.o[k];
-    const m = q.fix || !/[A-Za-z]/.test(o) ? null : optMeaning(o);
+    const m = q.fix || !/[A-Za-z]/.test(o) ? null : optMeaning(o, q);
     const note = q.w && q.w[k] ? q.w[k] : '';
     return `<tr class="${k === q.a ? 'is-ok' : ''}"><td class="o-w">${k === q.a ? '◎ ' : ''}${m ? `<span class="w${CONF_IDX[m.key] ? ' warn' : ''}" data-k="${esc(m.key)}">${esc(o)}</span>` : esc(o)}</td>
       <td>${m ? esc(m.e.ja) : ''}${note ? `<div class="o-note">${esc(note)}</div>` : ''}</td>
@@ -758,7 +839,7 @@ function answerQ(i) {
   $('#fb').innerHTML = `
     <div class="fb ${ok ? 'fb-ok' : 'fb-ng'}"><b>${ok ? '◎ ' + pickOne(CHEER_OK) : '△ ' + pickOne(CHEER_NG)}</b></div>
     <div class="exp">
-      <div class="exp-en">${q.fix ? '<span class="qkind">正しい文</span> ' : ''}${renderText(full)} <button class="ib sm" data-say="${esc(full)}" title="文を聞く">🔊<small>文</small></button></div>
+      <div class="exp-en">${q.fix ? '<span class="qkind">正しい文</span> ' : ''}${qSay(q, full)} <button class="ib sm" data-say="${esc(full)}" title="文を聞く">🔊<small>文</small></button></div>
       <p class="exp-ja">${esc(q.ja)}</p>
       ${q.unit ? `<p class="small"><a href="#grammar/${esc(q.uid)}">📘 「${esc(q.unit)}」の解説を読む</a></p>` : ''}
       <p class="exp-body">${esc(q.ex)}</p>
@@ -790,7 +871,7 @@ function renderResult() {
     </div>
   </section>
   <section class="review">
-    ${quiz.list.map((q, k) => { const r = quiz.res[k] || {}; return `<details class="rv card ${r.ok ? 'rv-ok' : 'rv-ng'}"><summary><span class="rv-m">${r.ok ? '◎' : '△'}</span> ${esc(q.fix ? q.fix : q.q.replace('___', '[' + q.o[q.a] + ']'))}</summary><div class="rv-b"><p>${renderText(q.fix || q.q.replace('___', q.o[q.a]))}</p><p class="exp-ja">${esc(q.ja)}</p><p>${esc(q.ex)}</p></div></details>`; }).join('')}
+    ${quiz.list.map((q, k) => { const r = quiz.res[k] || {}; return `<details class="rv card ${r.ok ? 'rv-ok' : 'rv-ng'}"><summary><span class="rv-m">${r.ok ? '◎' : '△'}</span> ${esc(q.fix ? q.fix : q.q.replace('___', '[' + q.o[q.a] + ']'))}</summary><div class="rv-b"><p>${qSay(q, q.fix || q.q.replace('___', q.o[q.a]))}</p><p class="exp-ja">${esc(q.ja)}</p><p>${esc(q.ex)}</p></div></details>`; }).join('')}
   </section>`;
   const rt = $('#retry');
   if (rt) rt.addEventListener('click', () => { const wrong = quiz.list.filter((q, k) => !(quiz.res[k] || {}).ok); quiz = { list: shuffle(wrong), i: 0, res: [], back: quiz.back }; renderQ(); });
@@ -897,62 +978,100 @@ function startGramDrill(onlyWrong, adv) {
 }
 
 /* ---------------- 単語4択 ---------------- */
-// 区分は単語一覧（/eigo/tango/）と同じ。アルファベット順に50語ずつのステージに分ける
+// 出題の枠。「総合」は、2級・共通テスト（C）＋準1級（B）＋US-GAAP（U）を1つにまとめたもの。アルファベット順に50語ずつのステージに分ける
 const VLV = [
-  { id: 'C', name: '英検2級・共通テスト', short: '2級', pill: 'pill-leaf', page: '2kyu' },
-  { id: 'B', name: '英検準1級', short: '準1級', pill: 'pill-sky', page: 'jun1' },
+  { id: 'M', name: '英検2級・準1級・共通テスト＋US-GAAP', short: '総合', pill: 'pill-sun' },
   { id: 'A', name: '英検1級', short: '1級', pill: 'pill-coral', page: '1kyu' },
   { id: 'P', name: '熟語・句動詞', short: '熟語', pill: 'pill-grape', page: 'jukugo' }
 ];
+const VMIX = ['C', 'B', 'U'];
+// 語の出どころ（問題や検索結果につける札）。区分は単語一覧（/eigo/tango/）のページと同じ
+const VORG = {
+  C: { id: 'C', name: '英検2級・共通テスト', short: '2級', pill: 'pill-leaf', page: '2kyu' },
+  B: { id: 'B', name: '英検準1級', short: '準1級', pill: 'pill-sky', page: 'jun1' },
+  U: { id: 'U', name: 'US-GAAP・英文会計', short: 'US-GAAP', pill: 'pill-teal', page: 'usgaap' },
+  A: VLV[1], P: VLV[2]
+};
+const vFrame = id => VLV.find(x => x.id === id) || VORG[id];
 const VSTAGE = 50;
 const VMODES = { ej: '英語 → 意味', je: '意味 → 英語', li: '聞いて選ぶ' };
 const EX_FILES = ['data/ex-c.js?v=1', 'data/ex-b.js?v=2', 'data/ex-a.js?v=1', 'data/ex-p.js?v=2'];
 let VLIST = null;
 let vq = null;   // いま解いているセット
+const vHead = k => isG(k) ? k.slice(2) : k;
+const VCOL = new Intl.Collator('en');
+const vCmp = (x, y) => { const a = vHead(x), b = vHead(y); return /^\d/.test(a) - /^\d/.test(b) || VCOL.compare(a, b) || isG(x) - isG(y); };   // 数字で始まる語（10-K など）は最後
+function vOrg(k) {
+  if (isG(k)) return UGC[k] ? 'U' : '';
+  const e = DICT[k]; if (!e) return '';
+  return e.p === 'phr' ? (k.includes(' ') ? 'P' : '') : VORG[e.lv] ? e.lv : '';
+}
 function vLists() {
   if (VLIST) return VLIST;
-  VLIST = { C: [], B: [], A: [], P: [] };
-  Object.keys(DICT).forEach(k => {
-    const e = DICT[k];
-    if (e.p === 'phr') { if (k.includes(' ')) VLIST.P.push(k); }
-    else if (VLIST[e.lv]) VLIST[e.lv].push(k);
-  });
-  Object.values(VLIST).forEach(a => a.sort((x, y) => x.localeCompare(y)));
+  VLIST = { C: [], B: [], A: [], P: [], U: Object.keys(UGC) };
+  Object.keys(DICT).forEach(k => { const o = vOrg(k); if (o) VLIST[o].push(k); });
+  VLIST.M = VMIX.flatMap(o => VLIST[o]);
+  Object.values(VLIST).forEach(a => a.sort(vCmp));
   return VLIST;
 }
+const vTotal = () => VLV.reduce((n, v) => n + vLists()[v.id].length, 0);
 // 例文は単語4択を開いたときに読み込む（最初の表示を軽くするため）
 let exLoading = null, exReady = false;
 function loadEx() {
-  if (!exLoading) exLoading = Promise.all(EX_FILES.map(src => new Promise(res => {
-    const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = res; document.head.appendChild(s);
-  }))).then(() => { exReady = true; });   // 読み込みに失敗しても、例文なしで動かす
+  if (!exLoading) exLoading = Promise.all(EX_FILES.map(addJS)).then(() => { exReady = true; });   // 読み込みに失敗しても、例文なしで動かす
   return exLoading;
 }
 function exOf(k) {
-  const x = (window.EIGO.EX || {})[k];
-  if (!x) return null;
-  const m = x[0].match(/^(.*?)\*\*(.+?)\*\*(.*)$/);
-  return { ja: x[1], plain: x[0].replace(/\*\*/g, ''), pre: m ? m[1] : x[0], hl: m ? m[2] : '', post: m ? m[3] : '' };
+  let en, ja;
+  if (isG(k)) { const e = ugOf(k); if (e && e.ex) [en, ja] = [e.ex, e.exja]; }
+  else [en, ja] = (window.EIGO.EX || {})[k] || [];
+  if (!en) return null;
+  const m = en.match(/^(.*?)\*\*(.+?)\*\*(.*)$/);
+  return { ja, plain: en.replace(/\*\*/g, ''), pre: m ? m[1] : en, hl: m ? m[2] : '', post: m ? m[3] : '' };
 }
-function exHTML(k) {
-  const x = exOf(k);
+function exHTML(k, label) {
+  const x = exOf(k), tx = isG(k) ? ugText : t => renderText(t);
   if (!x) return '';
-  return `<div class="vq-ex" data-ctx="${esc(x.plain)}"><p class="vq-ex-lab">例文</p>
-    <p class="vq-ex-en" lang="en">${renderText(x.pre)}${x.hl ? `<b class="ex-hl">${renderText(x.hl)}</b>` : ''}${renderText(x.post)} <button class="ib sm" data-say="${esc(x.plain)}" title="例文を聞く">🔊<small>文</small></button></p>
+  return `<div class="vq-ex" data-ctx="${esc(x.plain)}"><p class="vq-ex-lab">${label || '例文'}</p>
+    <p class="vq-ex-en" lang="en">${tx(x.pre)}${x.hl ? `<b class="ex-hl">${tx(x.hl)}</b>` : ''}${tx(x.post)} <button class="ib sm" data-say="${esc(x.plain)}" title="例文を聞く">🔊<small>文</small></button></p>
     <p class="vq-ex-ja">${esc(x.ja)}</p></div>`;
 }
 const vShort = e => e.ja.split('；')[0];
+// 4択に出す1枚：{w:見出し, pos:品詞, ipa, ja:意味（全部）, m:4択で見せる意味}
+function vCard(k) {
+  if (isG(k)) return ugOf(k) || { w: vHead(k), pos: '', ipa: '', ja: '', m: '' };
+  const e = DICT[k]; return { w: e.w, pos: POS[e.p] || '', ipa: e.ipa, ja: e.ja, m: vShort(e) };
+}
 // 意味が重なる選択肢を避ける（hinder と hamper のように同じ訳の語が並ぶと正解が2つになるため）
 function vParts(s) { return s.replace(/（[^）]*）/g, '').split(/[・、,／]/).map(x => x.replace(/[～〜\s]/g, '')).filter(Boolean); }
 function vClash(a, b) { const A = vParts(a), B = vParts(b); return !A.length || !B.length || A.some(x => B.some(y => x.includes(y) || y.includes(x))); }
-function vOptions(key, lvId) {
-  const L = vLists()[lvId], e = DICT[key], m = vShort(e);
-  const same = L.filter(k => k !== key && (lvId === 'P' || DICT[k].p === e.p));
-  const pool = same.length >= 12 ? same : L.filter(k => k !== key);
+// 「巨大な」と「莫大な」のように同じ漢字を含む意味は、似た意味のことが多い
+function vKanji(a, b) { const A = vParts(a).join('').match(/[㐀-鿿]/g) || [], t = vParts(b).join(''); return A.some(c => t.includes(c)); }
+const vAlike = (a, b) => { const A = [...new Set(vParts(a).join('').match(/[㐀-鿿]/g) || [])], t = vParts(b).join(''), n = A.filter(c => t.includes(c)).length; return n > 1 && n >= A.length / 2; };
+// 片方の見出しの語が、もう片方に全部入っている組（lease と operating lease）。どちらとも答えられてしまう
+const vWords = w => w.toLowerCase().split(/[^a-z0-9&]+/).filter(x => x && !/^(?:of|the|an?|and|or|in|on|to|for|by|with|at)$/.test(x));
+function vInside(a, b) { const A = vWords(a), B = vWords(b); return A.length && B.length ? A.every(x => B.includes(x)) || B.every(x => A.includes(x)) : false; }
+function vOptions(key) {
+  const c = vCard(key), L = vLists(), o = vOrg(key);
+  let pool, bad;
+  if (o === 'U') {
+    // US-GAAPの語どうしで、種（名詞・動詞・略語など）をそろえる。用語集の語は、同じ分野（税務なら税務）を先に選ぶ
+    pool = shuffle(L.U.filter(k => k !== key && UGC[k].k === UGC[key].k));
+    if (c.c) pool = pool.filter(k => ugOf(k).c === c.c).concat(pool.filter(k => ugOf(k).c !== c.c));
+    // 「繰延税金資産」に対する「繰延税金負債」のような、まぎらわしいが意味のちがう語があれば、4回に3回は1つ混ぜる
+    const twin = pool.filter(k => vAlike(c.m, vCard(k).m));
+    if (twin.length && Math.random() < .75) { const t = pickOne(twin); pool = [t].concat(pool.filter(k => k !== t)); }
+    bad = (a, b) => vClash(vCard(a).m, vCard(b).m) || UG.near(ugOf(a), ugOf(b)) || vInside(vHead(a), vHead(b));
+  } else {
+    const base = o === 'C' || o === 'B' ? L.C.concat(L.B) : L[o];
+    const same = base.filter(k => k !== key && (o === 'P' || DICT[k].p === DICT[key].p));
+    pool = shuffle(same.length >= 12 ? same : base.filter(k => k !== key));
+    pool = pool.filter(k => !vKanji(c.m, vCard(k).m)).concat(pool.filter(k => vKanji(c.m, vCard(k).m)));
+    bad = (a, b) => vClash(vCard(a).m, vCard(b).m);
+  }
   const picks = [];
-  for (const k of shuffle(pool)) {
-    const m2 = vShort(DICT[k]);
-    if (vClash(m, m2) || picks.some(p => vClash(vShort(DICT[p]), m2))) continue;
+  for (const k of pool) {
+    if (bad(key, k) || picks.some(p => bad(p, k))) continue;
     picks.push(k);
     if (picks.length === 3) break;
   }
@@ -963,7 +1082,7 @@ const vKnown = k => { const s = vSt(k); return !!(s && s.s >= 2); };   // 2回�
 function vCount(keys) {
   let known = 0, doing = 0;
   keys.forEach(k => { const s = vSt(k); if (!s) return; if (s.s >= 2) known++; else doing++; });
-  return { known, doing, fresh: keys.length - known - doing, all: keys.length };
+  return { known, doing, fresh: keys.length - known - doing, all: keys.length, p: keys.length ? Math.round(known / keys.length * 100) : 0 };
 }
 // まだ覚えていない語を優先：前回まちがえた語 → 未学習 → 学習中。全部覚えていたら復習として出す
 function vPick(keys, n) {
@@ -975,10 +1094,10 @@ function vPick(keys, n) {
 }
 function vSet() { return Object.assign({ mode: 'ej', n: 10, fast: false, auto: true }, Store.d.set.vq || {}); }
 function vSource(lvId, type, stage) {
-  const L = vLists()[lvId];
-  if (type === 'stage') return L.slice(stage * VSTAGE, (stage + 1) * VSTAGE);
-  if (type === 'wrong') return L.filter(k => { const s = vSt(k); return s && s.last === 0; });
-  return L;
+  let L = vLists()[lvId];
+  if (type === 'stage') L = L.slice(stage * VSTAGE, (stage + 1) * VSTAGE);
+  if (type === 'wrong') L = L.filter(k => { const s = vSt(k); return s && s.last === 0; });
+  return UG ? L : L.filter(k => !isG(k));   // US-GAAPの語の意味を読み込めなかったときは、その語を出さない
 }
 function vStart(lvId, type, stage, list) {
   const set = vSet();
@@ -990,64 +1109,90 @@ function vStart(lvId, type, stage, list) {
 function vPlayBtns(k) {
   return `<button class="ib" data-play="${esc(k)}" data-acc="us" title="米音で聞く">🔊<small>米</small></button><button class="ib" data-play="${esc(k)}" data-acc="uk" title="英音で聞く">🔊<small>英</small></button><button class="ib" data-play="${esc(k)}" data-slow="1" title="ゆっくり聞く">🐢</button>`;
 }
-routes.vocab = (arg) => {
-  if (!exReady) {
+const vBar = p => `<span class="vbar"><span style="width:${p}%"></span></span>`;
+// 「総合」の内訳（どの語がどれだけ入っているか、覚えたか）
+const vMixHTML = () => `<span class="vmix">${VMIX.map(o => { const c = vCount(vLists()[o]); return `<span class="vmix-i"><span class="pill ${VORG[o].pill}">${o === 'C' ? '2級・共通テスト' : VORG[o].short}</span><span class="vmix-n">${c.known.toLocaleString()} / ${c.all.toLocaleString()}語</span>${vBar(c.p)}</span>`; }).join('')}</span>`;
+routes.vocab = (arg, tried) => {
+  if (!exReady || (!UG && !tried)) {
     view().innerHTML = '<p class="center muted" style="padding:40px 0">読み込んでいます…</p>';
-    loadEx().then(() => { const h = location.hash.replace(/^#\/?/, '').split('/'); if (h[0] === 'vocab') routes.vocab(h[1]); });
+    Promise.all([loadEx(), loadUG()]).then(() => {
+      const h = location.hash.replace(/^#\/?/, '').split('/');
+      if (h[0] === 'vocab') { routes.vocab(h[1], true); if (!UG) toast('US-GAAPの語を読み込めませんでした。ほかの語だけで出題します'); }
+    });
     return;
   }
+  // 以前の「2級」「準1級」の枠へのリンクは、まとめた「総合」へ
+  if (arg === 'C' || arg === 'B') { history.replaceState(history.state, '', '#vocab/M'); arg = 'M'; }
   if (arg === 'play') return vq ? vRender() : go('#vocab');
   if (arg === 'result') return vq ? vResult() : go('#vocab');
-  if (VLV.some(x => x.id === arg)) return vLevel(arg);
+  if (arg === 'U' || VLV.some(x => x.id === arg)) return vLevel(arg);
   const L = vLists();
   view().innerHTML = `
   <section class="page-head"><h1>単語4択</h1>
     <p>英単語を見て、4つの中から意味を選ぶドリルです。答えるたびに、発音（米音・英音）と例文（和訳・音声つき）を確かめられます。2回続けて正解した語は「覚えた」になり、間違えた語は単語帳に入って、忘れかけたころに復習が出ます。</p></section>
-  <div class="vlv-grid">${VLV.map(v => { const c = vCount(L[v.id]); const p = c.all ? Math.round(c.known / c.all * 100) : 0; return `<a class="vlv card" href="#vocab/${v.id}">
+  <div class="vlv-grid">${VLV.map(v => { const c = vCount(L[v.id]); return `<a class="vlv card ${v.id === 'M' ? 'vlv-w' : ''}" href="#vocab/${v.id}">
     <span class="pill ${v.pill}">${esc(v.short)}</span><span class="vlv-name">${esc(v.name)}</span>
     <span class="vlv-n"><b>${c.all.toLocaleString()}</b>語</span>
-    <span class="vbar"><span style="width:${p}%"></span></span>
-    <span class="vlv-st">覚えた ${c.known.toLocaleString()}語・学習中 ${c.doing.toLocaleString()}語</span></a>`; }).join('')}</div>
-  <p class="muted small">※ レベル区分は当サイトの判断による目安です。単語の一覧は <a href="/eigo/tango/">英単語一覧</a> でも見られます。</p>`;
+    ${vBar(c.p)}
+    <span class="vlv-st">覚えた ${c.known.toLocaleString()}語・学習中 ${c.doing.toLocaleString()}語</span>${v.id === 'M' ? vMixHTML() : ''}</a>`; }).join('')}</div>
+  <p class="muted small">※ レベル区分は当サイトの判断による目安です。「総合」は、英検2級・準1級・共通テストの語に、特設ページ「<a href="/eigo/usgaap/">US-GAAPの英語</a>」の用語と単語を加えたものです。単語の一覧は <a href="/eigo/tango/">英単語一覧</a> でも見られます。</p>`;
 };
 function vLevel(lvId) {
-  const v = VLV.find(x => x.id === lvId), L = vLists()[lvId], set = vSet();
+  const v = vFrame(lvId), L = vLists()[lvId], set = vSet();
   const c = vCount(L), wrongN = vSource(lvId, 'wrong').length;
-  const stages = [];
+  const stages = [], jump = {};
   for (let i = 0; i * VSTAGE < L.length; i++) stages.push(L.slice(i * VSTAGE, (i + 1) * VSTAGE));
+  L.forEach((k, i) => { const h = vHead(k)[0].toUpperCase(), g = /[A-Z]/.test(h) ? h : '0-9'; if (!(g in jump)) jump[g] = Math.floor(i / VSTAGE); });
+  const lists = lvId === 'M' ? VMIX.map(o => VORG[o]) : [v];
   view().innerHTML = `
-  <a class="back" href="#vocab">← 単語4択のトップへ</a>
-  <section class="page-head"><h1>単語4択：${esc(v.name)}</h1>
-    <p>${L.length.toLocaleString()}語・覚えた ${c.known.toLocaleString()}語（${L.length ? Math.round(c.known / L.length * 100) : 0}%）・学習中 ${c.doing.toLocaleString()}語・未学習 ${c.fresh.toLocaleString()}語</p></section>
+  <a class="back" href="#vocab${lvId === 'U' ? '/M' : ''}">← ${lvId === 'U' ? '「総合」' : '単語4択のトップ'}へ</a>
+  <section class="page-head"><h1>単語4択：${lvId === 'M' ? `${esc(v.short)}<small class="h1-sub">${esc(v.name)}</small>` : esc(v.name)}</h1>
+    <p>${L.length.toLocaleString()}語・覚えた ${c.known.toLocaleString()}語（${c.p}%）・学習中 ${c.doing.toLocaleString()}語・未学習 ${c.fresh.toLocaleString()}語</p>
+    ${lvId === 'M' ? vMixHTML() : lvId === 'U' ? '<p class="muted small">「総合」に入っている語のうち、特設ページ「<a href="/eigo/usgaap/">US-GAAPの英語</a>」の用語と単語だけを出題します。覚えた記録は「総合」と共通です。</p>' : ''}</section>
   <form class="card vq-setf" id="vqf">
     <div class="vq-row"><span class="vq-lab">出題のしかた</span>${Object.entries(VMODES).map(([k, t]) => `<label class="chip"><input type="radio" name="mode" value="${k}" ${set.mode === k ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
     <div class="vq-row"><span class="vq-lab">1回の問題数</span>${[10, 20].map(n => `<label class="chip"><input type="radio" name="n" value="${n}" ${set.n === n ? 'checked' : ''}><span>${n}問</span></label>`).join('')}</div>
     <div class="vq-row"><label class="chk"><input type="checkbox" name="auto" ${set.auto ? 'checked' : ''}> 出題と同時に発音を流す</label><label class="chk"><input type="checkbox" name="fast" ${set.fast ? 'checked' : ''}> 正解したら自動で次へ（テンポ重視）</label></div>
   </form>
-  <div class="cta"><button class="btn btn-sun" data-vgo="auto">おまかせ${set.n}問（まだ覚えていない語から）→</button>${wrongN ? `<button class="btn btn-coral" data-vgo="wrong">前回まちがえた語（${wrongN}語）</button>` : ''}</div>
+  <div class="cta"><button class="btn btn-sun" data-vgo="auto">おまかせ${set.n}問（まだ覚えていない語から）→</button>${wrongN ? `<button class="btn btn-coral" data-vgo="wrong">前回まちがえた語（${wrongN}語）</button>` : ''}${lvId === 'M' ? '<a class="btn btn-line" href="#vocab/U">US-GAAPの語だけを解く →</a>' : ''}</div>
   <h2 class="sec-title sm">ステージを選ぶ（${VSTAGE}語ずつ・アルファベット順）</h2>
-  <div class="vstages">${stages.map((s, i) => { const sc = vCount(s); const p = Math.round(sc.known / sc.all * 100); return `<button class="vstage card" data-vstage="${i}">
-    <span class="vst-no">${i * VSTAGE + 1}〜${i * VSTAGE + s.length}</span><span class="vst-w" lang="en">${esc(DICT[s[0]].w)} 〜 ${esc(DICT[s[s.length - 1]].w)}</span>
-    <span class="vbar"><span style="width:${p}%"></span></span><span class="vst-st">覚えた ${sc.known}/${sc.all}</span></button>`; }).join('')}</div>
-  <p class="small"><a href="/eigo/tango/${v.page}/">📄 ${esc(v.name)}レベルの英単語の一覧（意味・発音記号・音声つき）</a></p>`;
+  ${stages.length > 12 ? `<nav class="vjump" aria-label="頭文字のステージへ">${Object.entries(jump).map(([h, i]) => `<button type="button" data-vjump="${i}">${h}</button>`).join('')}</nav>` : ''}
+  <div class="vstages">${stages.map((s, i) => { const sc = vCount(s); return `<button class="vstage card" data-vstage="${i}">
+    <span class="vst-no">${i * VSTAGE + 1}〜${i * VSTAGE + s.length}</span><span class="vst-w" lang="en">${esc(vHead(s[0]))} 〜 ${esc(vHead(s[s.length - 1]))}</span>
+    ${vBar(sc.p)}<span class="vst-st">覚えた ${sc.known}/${sc.all}</span></button>`; }).join('')}</div>
+  <p class="small">${lists.map(x => `<a href="/eigo/tango/${x.page}/">📄 ${esc(x.name)}${x.id === 'U' ? 'の単語・用語' : x.id === 'P' ? '' : 'レベルの英単語'}の一覧（意味・発音記号・音声つき）</a>`).join('<br>')}</p>`;
   $('#vqf').addEventListener('change', () => {
     const f = new FormData($('#vqf'));
     Store.d.set.vq = { mode: f.get('mode'), n: +f.get('n'), auto: !!f.get('auto'), fast: !!f.get('fast') };
-    Store.save(); vLevel(lvId);
+    Store.save(); keepScroll(() => vLevel(lvId));
   });
   $$('[data-vgo]').forEach(b => b.addEventListener('click', () => vStart(lvId, b.dataset.vgo)));
   $$('[data-vstage]').forEach(b => b.addEventListener('click', () => vStart(lvId, 'stage', +b.dataset.vstage)));
+  $$('[data-vjump]').forEach(b => b.addEventListener('click', () => { const t = $(`[data-vstage="${b.dataset.vjump}"]`); t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.focus({ preventScroll: true }); }));
+}
+// 答えの画面に足す説明：US-GAAPの語なら、メモ・語のつくり・ふだんの意味。ふつうの語なら、US-GAAPでの意味（ちがうときや、用語集にあるとき）
+function vNoteHTML(k) {
+  const row = (t, h) => `<p class="vq-note"><b>${t}</b><span>${h}</span></p>`;
+  if (isG(k)) {
+    const e = ugOf(k); if (!e) return '';
+    const alt = plainAlt(e), ps = e.w.includes(' ') || e.w.includes('-') ? UG.parts(Object.assign({ k: UG.info(e.w).k }, e)) : [];
+    return (e.note ? row('メモ', esc(e.note)) : '') +
+      (ps.length > 1 ? row('語のつくり', ps.map(p => `<span class="w" data-k="${esc('g:' + UG.info(p.k).w)}" lang="en">${esc(p.t)}</span> ${esc(p.ja)}`).join('<i>＋</i>')) : '') +
+      (alt ? row('ふだんの意味', esc(alt.ja)) : '');
+  }
+  const same = UGSAME.has(k), e = same || UGC['g:' + k] ? ugOf(k) : null;
+  return !e ? '' : row('US-GAAPでは', esc(e.ja) + (e.note ? `<br>${esc(e.note)}` : ''));
 }
 function vRender() {
-  const k = vq.list[vq.i], e = DICT[k], n = vq.list.length, v = VLV.find(x => x.id === vq.lv);
-  if (!vq.opts[vq.i]) vq.opts[vq.i] = vOptions(k, vq.lv);
+  const k = vq.list[vq.i], e = vCard(k), n = vq.list.length, v = VORG[vOrg(k)] || vFrame(vq.lv);
+  if (!vq.opts[vq.i]) vq.opts[vq.i] = vOptions(k);
   const opts = vq.opts[vq.i], r = vq.res[vq.i], done = r !== undefined;
-  const optText = o => vq.mode === 'je' ? DICT[o].w : vShort(DICT[o]);
-  const optSub = o => vq.mode === 'je' ? vShort(DICT[o]) : DICT[o].w;
+  const optText = o => vq.mode === 'je' ? vCard(o).w : vCard(o).m;
+  const optSub = o => vq.mode === 'je' ? vCard(o).m : vCard(o).w;
   let prompt;
-  if (vq.mode === 'je') prompt = `<p class="vq-ask">${esc(vShort(e))}</p><p class="vq-sub">${esc(POS[e.p] || '')}　この意味の英語は？</p>`;
+  if (vq.mode === 'je') prompt = `<p class="vq-ask">${esc(e.m)}</p><p class="vq-sub">${esc(e.pos)}　この意味の${e.pos === '略' ? '略語' : '英語'}は？</p>`;
   else if (vq.mode === 'li' && !done) prompt = `<button class="vq-listen" data-play="${esc(k)}" title="もう一度聞く">🔊</button><p class="vq-sub">音声を聞いて、意味を選んでください（ボタンでもう一度聞けます）</p>`;
-  else prompt = `<div class="vq-w" lang="en">${esc(e.w)}</div>${e.ipa ? `<div class="vq-ipa" lang="en">/${esc(e.ipa)}/</div>` : ''}<div class="vq-btns">${vPlayBtns(k)}</div>`;
+  else prompt = `<div class="vq-w ${e.w.length > 24 ? 'vq-wl' : ''}" lang="en">${esc(e.w)}</div>${e.ipa ? `<div class="vq-ipa" lang="en">/${esc(e.ipa)}/</div>` : ''}<div class="vq-btns">${vPlayBtns(k)}</div>`;
   view().innerHTML = `
   <section class="vqwrap">
     <div class="qtop">
@@ -1058,12 +1203,12 @@ function vRender() {
       <div class="vq-prompt">${prompt}</div>
       <div class="opts ${vq.mode === 'je' ? '' : 'opts-ja'}">${opts.map((o, i) => `<button class="opt vopt ${done ? (o === k ? 'ok' : o === r.pick ? 'ng' : '') : ''}" data-o="${esc(o)}" ${done ? 'disabled' : ''}><span class="opt-k">${i + 1}</span><span class="opt-t">${esc(optText(o))}${done ? `<small class="opt-sub" ${vq.mode === 'je' ? '' : 'lang="en"'}>${esc(optSub(o))}</small>` : ''}</span></button>`).join('')}</div>
       ${done ? '' : '<button class="btn btn-line btn-sm vq-skip" id="vskip">わからない（答えを見る）</button>'}
-      ${done ? `<div class="fb ${r.ok ? 'fb-ok' : 'fb-ng'}"><b>${r.ok ? '◎ ' + pickOne(CHEER_OK) : r.pick ? '△ 正解は「' + esc(vq.mode === 'je' ? e.w : vShort(e)) + '」' : '答えを確認しましょう'}</b></div>
+      ${done ? `<div class="fb ${r.ok ? 'fb-ok' : 'fb-ng'}"><b>${r.ok ? '◎ ' + pickOne(CHEER_OK) : r.pick ? '△ 正解は「' + esc(vq.mode === 'je' ? e.w : e.m) + '」' : '答えを確認しましょう'}</b></div>
       <div class="vq-ans">
         <div class="vq-ans-h"><span class="vq-ans-w" lang="en">${esc(e.w)}</span>${e.ipa ? `<span class="vq-ipa" lang="en">/${esc(e.ipa)}/</span>` : ''}</div>
-        <div class="vq-btns">${vPlayBtns(k)}<button class="ib ${Store.d.words[k] ? 'on' : ''}" data-save="${esc(k)}" title="単語帳に入れる">${Store.d.words[k] ? '★' : '☆'}</button></div>
-        <p class="vq-mean"><span class="pos">${esc(POS[e.p] || '')}</span>${esc(e.ja)}</p>
-        ${exHTML(k)}
+        <div class="vq-btns">${vPlayBtns(k)}<button class="ib ${inBook(k) ? 'on' : ''}" data-save="${esc(k)}" title="単語帳に入れる">${inBook(k) ? '★' : '☆'}</button></div>
+        <p class="vq-mean"><span class="pos">${esc(e.pos)}</span>${esc(e.ja)}</p>
+        ${isG(k) ? vNoteHTML(k) : ''}${exHTML(k)}${isG(k) ? '' : vNoteHTML(k) + (UGSAME.has(k) && UG ? exHTML('g:' + k, 'US-GAAPの例文') : '')}
       </div>
       <button class="btn btn-sun btn-wide" id="vnext">${vq.i + 1 < n ? '次の問題へ →' : '結果を見る →'}</button>` : ''}
     </div>
@@ -1072,7 +1217,7 @@ function vRender() {
   $$('.vopt').forEach(b => b.addEventListener('click', () => vAnswer(b.dataset.o)));
   const sk = $('#vskip'); if (sk) sk.addEventListener('click', () => vAnswer(null));
   const nx = $('#vnext'); if (nx) { nx.addEventListener('click', vNext); nx.focus({ preventScroll: true }); }
-  if (!done && (vSet().auto || vq.mode === 'li') && vq.mode !== 'je') setTimeout(() => { if (vq && vq.res[vq.i] === undefined && $('.vqwrap')) Player.play(k, 'w', { quiet: true }); }, 120);
+  if (!done && (vSet().auto || vq.mode === 'li') && vq.mode !== 'je') setTimeout(() => { if (vq && vq.list[vq.i] === k && vq.res[vq.i] === undefined && $('.vqwrap')) playWord(k, { quiet: true }); }, 120);
 }
 function vAnswer(pick) {
   if (!vq || vq.res[vq.i] !== undefined) return;
@@ -1087,7 +1232,7 @@ function vAnswer(pick) {
   if (!ok) addWord(k, (exOf(k) || {}).plain || '');
   Store.save(); updateBadges();
   vRender();
-  if (vq.mode !== 'ej' || !vSet().auto) Player.play(k, 'w', { quiet: true });
+  if (vq.mode !== 'ej' || !vSet().auto) playWord(k, { quiet: true });
   if (ok && vSet().fast) { const i = vq.i; setTimeout(() => { if (vq && vq.i === i && $('#vnext')) vNext(); }, 1100); }
 }
 function vNext() {
@@ -1111,7 +1256,7 @@ function vResult() {
       <a class="btn btn-line" href="#vocab/${vq.lv}">ステージ一覧へ</a>
     </div>
   </section>
-  <section class="vq-review">${vq.list.map((k, i) => { const r = vq.res[i] || {}, e = DICT[k]; return `<div class="vq-rv card ${r.ok ? 'rv-ok' : 'rv-ng'}"><span class="rv-m">${r.ok ? '◎' : '△'}</span><span class="vq-rv-w" lang="en">${esc(e.w)}</span><button class="ib sm" data-play="${esc(k)}" title="発音">🔊</button><span class="vq-rv-m">${esc(vShort(e))}</span><span class="vq-rv-st">${vKnown(k) ? '覚えた' : ''}</span></div>`; }).join('')}</section>`;
+  <section class="vq-review">${vq.list.map((k, i) => { const r = vq.res[i] || {}, e = vCard(k); return `<div class="vq-rv card ${r.ok ? 'rv-ok' : 'rv-ng'}"><span class="rv-m">${r.ok ? '◎' : '△'}</span><span class="vq-rv-w" lang="en">${esc(e.w)}</span><button class="ib sm" data-play="${esc(k)}" title="発音">🔊</button><span class="vq-rv-m">${esc(e.m)}</span><span class="vq-rv-st">${vKnown(k) ? '覚えた' : ''}</span></div>`; }).join('')}</section>`;
   const rt = $('#vretry'); if (rt) rt.addEventListener('click', () => vStart(vq.lv, vq.type, vq.stage, shuffle(wrong)));
   $('#vmore').addEventListener('click', () => vStart(vq.lv, vq.type, vq.stage));
 }
@@ -1120,7 +1265,7 @@ document.addEventListener('keydown', ev => {
   if (/^[1-4]$/.test(ev.key)) { const b = $$('.vopt')[+ev.key - 1]; if (b && !b.disabled) b.click(); }
   else if (ev.key === '0') { const b = $('#vskip'); if (b) b.click(); }
   else if (ev.key === 'Enter' && $('#vnext') && document.activeElement !== $('#vnext')) { ev.preventDefault(); $('#vnext').click(); }
-  else if (ev.key === ' ') { ev.preventDefault(); if (vq.mode !== 'je' || vq.res[vq.i] !== undefined) Player.play(vq.list[vq.i], 'w'); }
+  else if (ev.key === ' ') { ev.preventDefault(); if (vq.mode !== 'je' || vq.res[vq.i] !== undefined) playWord(vq.list[vq.i]); }
 });
 
 /* ---------------- 試験対策（有料問題集・買い切り） ---------------- */
@@ -1617,8 +1762,8 @@ function renderDrill() {
 
 /* ---------------- 単語帳 ---------------- */
 let rv = null;
-routes.words = (arg) => {
-  if (xtNeeded()) { const h0 = location.hash; loadXT().then(() => { if (location.hash === h0) routes.words(arg); }); return; }
+routes.words = (arg, tried) => {
+  if (!tried && ugNeeded()) { const h0 = location.hash; loadUG().then(() => { if (location.hash === h0) routes.words(arg, true); }); return; }
   if (arg === 'review') return renderReview();
   const ws = Object.entries(Store.d.words).sort((a, b) => a[1].due - b[1].due);
   const due = dueWords().length;
@@ -1629,7 +1774,7 @@ routes.words = (arg) => {
   ${ws.length ? `<div class="wlist">${ws.map(([k, v]) => { const e = wordOf(k) || { w: k, ja: '' }; return `<div class="wrow card">
     <span class="w" data-k="${esc(k)}">${esc(e.w)}</span>
     <button class="ib sm" data-play="${esc(k)}">🔊</button>
-    <span class="wrow-ja">${esc(e.ja)}</span>
+    <span class="wrow-ja">${esc(e.ja)}${e.g && plainAlt(e) ? `<small class="wrow-alt">ふだんの意味：${esc(plainAlt(e).ja)}</small>` : ''}</span>
     <span class="wrow-box" title="復習段階">${'●'.repeat(v.box)}${'○'.repeat(5 - v.box)}</span>
     <span class="muted small">${v.due <= Date.now() ? '今日' : Math.ceil((v.due - Date.now()) / dayMs) + '日後'}</span>
     <button class="ib sm on" data-save="${esc(k)}" title="単語帳から外す">★</button></div>`; }).join('')}</div>`
@@ -1646,8 +1791,8 @@ function renderReview() {
     <div class="qtop"><div class="prog"><span style="width:${rv.i / rv.list.length * 100}%"></span></div><div class="qmeta"><span class="qnum">${rv.i + 1} / ${rv.list.length}</span></div></div>
     <div class="flash card ${rv.flip ? 'flip' : ''}">
       <div class="flash-w">${esc(e.w)} <button class="ib" data-play="${esc(k)}">🔊</button></div>
-      ${v.ctx ? `<p class="flash-ctx">${renderText(v.ctx)}</p>` : ''}
-      ${rv.flip ? `<div class="flash-back"><div data-ipa="${esc(k)}">${e.ipa ? '<span class="ipa">/' + esc(e.ipa) + '/</span>' : ''}</div><p class="flash-ja">${esc(e.ja)}</p>${TRAPS[k] ? `<div class="alert alert-coral"><b>カタカナ発音の罠</b>${esc(TRAPS[k])}</div>` : ''}</div>
+      ${v.ctx ? `<p class="flash-ctx">${e.g ? ugText(v.ctx) : renderText(v.ctx)}</p>` : ''}
+      ${rv.flip ? `<div class="flash-back"><div data-ipa="${esc(k)}">${e.ipa ? '<span class="ipa">/' + esc(e.ipa) + '/</span>' : ''}</div><p class="flash-ja">${esc(e.ja)}</p>${e.g && e.note ? `<p class="muted small">${esc(e.note)}</p>` : ''}${e.g && plainAlt(e) ? `<p class="muted small">ふだんの意味：${esc(plainAlt(e).ja)}</p>` : ''}${TRAPS[k] ? `<div class="alert alert-coral"><b>カタカナ発音の罠</b>${esc(TRAPS[k])}</div>` : ''}</div>
         <div class="grade"><button class="btn btn-coral" data-g="0">忘れた</button><button class="btn btn-sun" data-g="1">あやしい</button><button class="btn btn-leaf" data-g="2">覚えた</button></div>`
       : '<p class="muted">意味を思い浮かべてから、めくってください。</p><button class="btn btn-sky btn-wide" id="flip">めくる</button>'}
     </div>
@@ -1679,13 +1824,14 @@ const SRCH_MSG = {
   new: '収録語＝このサイトで覚えられた語です。分からなかったなら、それは<b>勉強不足のサイン</b>。まだ単語4択で出会っていない語なので、ここで出会えたのを一歩目にしましょう。',
   doing: '収録語＝このサイトで覚えられた語です。単語4択で学習中ですが、分からなかったなら、まだ定着していない<b>勉強不足のサイン</b>。あと一押しです。',
   known: '収録語＝このサイトで覚えられた語です。単語4択で「覚えた」になっていますが、分からなかったなら<b>記憶が薄れかけています</b>。いまが復習のしどきです。',
-  base: '土台になる語として辞書に収録している基本語です（単語4択・単語一覧の対象外）。分からなかったなら、<b>基礎を見直すチャンス</b>です。'
+  base: '土台になる語として辞書に収録している基本語です（単語4択・単語一覧の対象外）。分からなかったなら、<b>基礎を見直すチャンス</b>です。',
+  ug: '特設ページ「US-GAAPの英語」の教材に出てくる語です（単語4択・単語一覧の対象外）。'
 };
 const SRCH_HUMBLE = '<div class="humble"><p class="humble-t" lang="en">Stay humble.</p><p>英語のものさしで測れるのは、英検1級レベルまでの、英語のほんの一部です。いま調べたのは、その外に広がる<b>本当の英語の世界</b>の語。知らない語に出会えるのは、世界が広い証拠です。</p></div>';
 
-let VPOS = null;   // 見出し語 -> {lv, i}：単語4択の区分と、その中の並び（0から）
+let VPOS = null;   // 見出し語 -> {lv, i}：単語4択の枠（総合・1級・熟語）と、その中の並び（0から）
 function vPos(k) {
-  if (!VPOS) { VPOS = Object.create(null); const L = vLists(); Object.keys(L).forEach(lv => L[lv].forEach((w, i) => { VPOS[w] = { lv, i }; })); }
+  if (!VPOS) { VPOS = Object.create(null); VLV.forEach(v => vLists()[v.id].forEach((w, i) => { VPOS[w] = { lv: v.id, i }; })); }
   return VPOS[k] || null;
 }
 // 聞き流しリスニングの番組に入っている語（検索ページを開いたときに読み込む）
@@ -1725,11 +1871,20 @@ function occIndex() {
   };
   // 段落の境目を「.」でつなぎ、段落をまたいで熟語と見なさないようにする
   (E.PASSAGES || []).forEach(p => scan(p.body.join(' . '), k => o(k).ps.push(p.id)));
-  (E.CLOZE || []).forEach(q => scan(q.q.replace('___', q.o[q.a]), k => { o(k).cz++; }));
+  (E.CLOZE || []).forEach(q => {
+    const t = q.q.replace('___', q.o[q.a]);
+    scan(t, k => { o(k).cz++; });
+    if (q.tp === 'usgaap' && UG) new Set(UG.units(t).map(u => 'g:' + UG.info(u.k).w)).forEach(k => { o(k).cz++; });
+  });
   return OCC;
 }
-let SKEYS = null;   // 小文字の見出し語（熟語も）をコード順に並べたもの：前方一致・つづりの近い語の検索に使う
-function srchKeys() { return SKEYS || (SKEYS = Object.keys(DICT).filter(k => k === k.toLowerCase()).sort()); }
+// 調べる対象の見出し（小文字）：いつもの辞書（熟語も）と、US-GAAPの語。コード順に並べて、前方一致・つづりの近い語の検索に使う
+let SKEYS = null, SKUG = null;
+function srchKeys() {
+  if (!SKEYS || SKUG !== UG) { SKUG = UG; SKEYS = [...new Set(Object.keys(DICT).filter(k => k === k.toLowerCase()).concat(UG ? Object.keys(UGI) : []))].sort(); }   // US-GAAPの語を読み込んだら、入れて作り直す
+  return SKEYS;
+}
+const srchKey = k => DICT[k] ? k : UG && UGI[k] ? 'g:' + UGI[k] : k;   // 小文字の見出し -> 引くときの見出し
 function srchPrefix(q, n) {
   const keys = srchKeys(); let lo = 0, hi = keys.length;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (keys[mid] < q) lo = mid + 1; else hi = mid; }
@@ -1759,43 +1914,46 @@ function srchNear(w) {
   return srchKeys().map(k => [k, k === w ? 9 : lev(w, k, max)]).filter(x => x[1] <= max)
     .sort((a, b) => a[1] - b[1] || a[0].length - b[0].length || (a[0] < b[0] ? -1 : 1)).slice(0, 6).map(x => x[0]);
 }
-// 英語で調べたとき：見出し語そのもの → 変化形（took → take）→ 熟語の変化形（took off → take off）
+// 英語で調べたとき：見出し語そのもの（いつもの辞書 → US-GAAPの語） → 変化形（took → take）→ 熟語の変化形（took off → take off）→ US-GAAPの語の変化形
 function srchFind(q) {
   if (DICT[q]) return { key: q, how: 'exact' };   // 大文字の見出し（US など）もそのまま
-  const w = q.toLowerCase();
+  const w = q.toLowerCase(), g = UG && q !== w && UG.WD[q] ? ugOf(q) : null;
+  if (g && g.w === q) return { key: g.g, how: 'exact' };   // AR・BEAT のような、大文字の略語
   if (DICT[w]) return { key: w, how: 'exact' };
+  if (UG && UGI[w]) return { key: 'g:' + UGI[w], how: 'exact' };
   const toks = w.match(TOKEN_RE) || [];
-  if (toks.length === 1 && toks[0] === w) { const hit = lookup(q); return hit ? { key: hit.key, how: 'form' } : null; }
+  if (toks.length === 1 && toks[0] === w) { const hit = lookup(q); if (hit) return { key: hit.key, how: 'form' }; }
   if (toks.length > 1 && toks.join(' ') === w) {
     const m = matchIdiom(toks.map(x => ({ gap: ' ', w: x })), 0);
     if (m && m.len === toks.length) return { key: m.key, how: 'form' };
   }
-  return null;
+  const u = UG ? UG.units(q) : [];
+  return u.length === 1 && u[0].s === 0 && u[0].e === q.length ? { key: 'g:' + UG.info(u[0].k).w, how: 'form' } : null;
 }
 // 日本語で調べたとき：意味に含む語。意味の区切りと一致する語 → 区切りの頭が一致する語 → それ以外、の順。同じなら単語4択の区分順
 function srchJa(q) {
   const res = [];
-  for (const k in DICT) {
-    const ja = DICT[k].ja; if (!ja.includes(q)) continue;
-    const sg = ja.split(/[・；、，,／（）()]/).map(s => s.trim());
+  const add = (k, w, ja) => {
+    const sg = ja.split(/[・；、，,／（）()]/).map(s => s.replace(/^[～〜]/, '').trim());
     const sc = sg.some(s => s === q || s === q + 'する' || s === q + 'な' || s === q + 'の' || s === q + 'に') ? 0 : sg.some(s => s.startsWith(q)) ? 1 : 2;
-    const p = vPos(k);
-    res.push({ k, sc, lv: p ? 'CBAP'.indexOf(p.lv) : 4 });
-  }
-  return res.sort((a, b) => a.sc - b.sc || a.lv - b.lv || DICT[a.k].ja.length - DICT[b.k].ja.length || (a.k < b.k ? -1 : 1)).map(x => x.k);
+    const lv = 'CBUAP'.indexOf(vOrg(k) || '-');
+    res.push({ k, sc, lv: lv < 0 ? 5 : lv, n: ja.length, w });
+  };
+  for (const k in DICT) if (DICT[k].ja.includes(q)) add(k, k, DICT[k].ja);
+  // US-GAAPの語：いつもの辞書に同じ見出しがあって、そこでもう出ているものは、会計での意味を別に出題している語だけ加える
+  if (UG) Object.values(UGI).forEach(w => { const e = ugOf(w), d = DICT[lowWord(w)]; if (e.ja.includes(q) && (!d || !d.ja.includes(q) || (e.card && plainAlt(e)))) add(e.g, w, e.ja); });
+  return res.sort((a, b) => a.sc - b.sc || a.lv - b.lv || a.n - b.n || (a.w < b.w ? -1 : 1)).map(x => x.k);
 }
 function srchLvPill(k) {
-  const p = vPos(k);
-  if (!p) return '<span class="pill pill-base">基本語</span>';
-  const v = VLV.find(x => x.id === p.lv);
-  return `<span class="pill ${v.pill}">${esc(v.short)}</span>`;
+  const v = VORG[vOrg(k)] || (isG(k) ? VORG.U : null);
+  return v ? `<span class="pill ${v.pill}">${esc(v.short)}</span>` : '<span class="pill pill-base">基本語</span>';
 }
-function srchChip(k) {
-  const e = DICT[k];
-  return `<button class="srch-chip" type="button" data-sq="${esc(k)}"><span lang="en">${esc(e.w)}</span><small>${esc(vShort(e))}</small></button>`;
+function srchChip(k0) {
+  const k = srchKey(k0), c = vCard(k);
+  return `<button class="srch-chip" type="button" data-sq="${esc(c.w)}"><span lang="en">${esc(c.w)}</span><small>${esc(c.m)}</small></button>`;
 }
 function srchStatus(k) {
-  const s = Store.d.vq[k], w = Store.d.words[k];
+  const s = Store.d.vq[k], w = Store.d.words[bookKey(k)];
   const a = !s ? 'まだ出題されていません'
     : s.s >= 2 ? `覚えた（2回続けて正解）・これまで ${s.n}回中 ${s.c}回正解`
     : s.last === 0 ? `前回まちがえた・これまで ${s.n}回中 ${s.c}回正解`
@@ -1804,13 +1962,19 @@ function srchStatus(k) {
   return { a, b, st: !s ? 'new' : s.s >= 2 ? 'known' : 'doing' };
 }
 // このサイトで出会える場所
+const UGCH = { b: ['bs', '貸借対照表'], p: ['pl', '損益計算書'], c: ['cf', 'キャッシュ・フロー計算書'], e: ['oci', '資本・OCI・為替'], g: ['gaap', '日本基準とのちがい'], t: ['tax', '税務の英語'], r: ['close', '決算と、仕事の英語'], o: ['osat', '半導体の後工程'] };
 function srchWhere(k) {
-  const items = [], p = vPos(k);
+  const items = [], p = vPos(k), org = vOrg(k), n1 = vSet().n;
   const li = (ic, title, body) => items.push(`<li><span class="sw-ic" aria-hidden="true">${ic}</span><div><b>${title}</b>${body}</div></li>`);
+  if (isG(k)) {
+    const e = ugOf(k), c = UGCH[e.c];
+    li('📊', '特設ページ「US-GAAPの英語」', (c ? `<a href="/eigo/usgaap/#${c[0]}">「${esc(c[1])}」の章へ →</a><a href="/eigo/usgaap/#words">用語集へ →</a>` : '<a href="/eigo/usgaap/">特設ページへ →</a>'));
+  }
   if (p) {
-    const v = VLV.find(x => x.id === p.lv), L = vLists()[p.lv], st = Math.floor(p.i / VSTAGE), ch = (DICT[k].w[0] || '').toUpperCase();
-    li('📄', `単語一覧（${esc(v.name)}）`, `<span>${(p.i + 1).toLocaleString()}語目／${L.length.toLocaleString()}語（アルファベット順）</span><a href="/eigo/tango/${v.page}/#w-${esc(ch)}">一覧の「${esc(ch)}」の見出しへ →</a>`);
-    li('⚡', `単語4択（${esc(v.short)}）`, `<span>ステージ${st + 1}（${st * VSTAGE + 1}〜${Math.min((st + 1) * VSTAGE, L.length)}語目）</span><button class="btn btn-sun btn-sm" type="button" data-vstart="${esc(k)}">この語を含む${vSet().n}問を解く →</button>`);
+    const o = VORG[org], OL = vLists()[org], v = vFrame(p.lv), L = vLists()[p.lv], st = Math.floor(p.i / VSTAGE), ch = vHead(k)[0].toUpperCase();
+    const an = /[A-Z]/.test(ch) ? ch : '0-9';
+    li('📄', `単語一覧（${esc(o.name)}）`, `<span>${(OL.indexOf(k) + 1).toLocaleString()}語目／${OL.length.toLocaleString()}語（アルファベット順）</span><a href="/eigo/tango/${o.page}/#w-${an}">一覧の「${an}」の見出しへ →</a>`);
+    li('⚡', `単語4択（${esc(v.short)}）`, `<span>ステージ${st + 1}（${st * VSTAGE + 1}〜${Math.min((st + 1) * VSTAGE, L.length)}語目）</span><button class="btn btn-sun btn-sm" type="button" data-vstart="${esc(k)}">この語を含む${n1}問を解く →</button>`);
   }
   const ls = LIDX && LIDX[k];
   if (ls) li('🎧', '聞き流しリスニング', ls.f.progs.map(([id, name]) => `<a href="/eigo/listen/#${id}-${ls.part}/${ls.n}">${esc(name)} パート${ls.part}・${ls.n}${esc(ls.f.unit)}から聞く →</a>`).join(''));
@@ -1830,19 +1994,30 @@ function srchExtHTML(q, ja) {
   return `<div class="srch-ext"><p class="srch-ext-l">外部の辞書で調べる<small>（別のサイトが新しいタブで開きます）</small></p>
     <div class="srch-ext-a">${links.map(([t, h]) => `<a class="btn btn-line btn-sm" href="${esc(h)}" target="_blank" rel="noopener noreferrer">${esc(t)} ↗</a>`).join('')}</div></div>`;
 }
+// ふつうの語の結果に足す、US-GAAPでの意味（balance なら「残高」）。会計での意味を別に出題している語は、その状況も出す
+function srchUgHTML(e) {
+  const p = vPos(e.g), st = p ? Math.floor(p.i / VSTAGE) + 1 : 0, c = UGCH[e.c];
+  return `<section class="srch-ug"><h3 class="srch-h3"><span class="pill pill-teal">US-GAAP</span> 会計・財務の英語では</h3>
+    <p class="srch-ja"><span class="pos">${esc(e.pos)}</span>${esc(e.ja)}</p>${e.note ? `<p class="vq-note"><b>メモ</b><span>${esc(e.note)}</span></p>` : ''}${exHTML(e.g, 'US-GAAPの例文')}
+    <p class="srch-ug-a">${p ? `<span>単語4択（総合・ステージ${st}）：${esc(srchStatus(e.g).a)}</span><button class="btn btn-sun btn-sm" type="button" data-vstart="${esc(e.g)}">この意味を含む${vSet().n}問を解く →</button>` : ''}<a href="/eigo/usgaap/${c ? '#' + c[0] : ''}">特設ページ${c ? `「${esc(c[1])}」の章` : '「US-GAAPの英語」'}へ →</a></p></section>`;
+}
 function srchHitHTML(q, hit) {
-  const k = hit.key, e = DICT[k], p = vPos(k), x = exOf(k), stt = p ? srchStatus(k) : null;
-  const where = srchWhere(k), on = !!Store.d.words[k];
+  const k = hit.key, g = isG(k), e = vCard(k), p = vPos(k), x = exOf(k);
+  const ug = !g && UG && UGI[lowWord(k)] && k === k.toLowerCase() ? ugOf(UGI[lowWord(k)]) : null;   // 同じつづりの、US-GAAPでの語
+  const two = ug && (ug.card || ug.c || plainAlt(ug)) && !/[A-Z]{2}/.test(ug.w) ? ug : null;
+  const alt = g ? plainAlt(e) : null, stt = p ? srchStatus(k) : null, on = inBook(k), where = srchWhere(k);
+  const msg = p ? SRCH_MSG[stt.st] : g ? SRCH_MSG.ug : two && two.card ? '土台になる語として、辞書に収録しています。会計・財務では別の使い方をするので、<b>US-GAAPでの意味を、単語4択（総合）で出題しています</b>。' : SRCH_MSG.base;
   return `<article class="srch-card card" data-ctx="${x ? esc(x.plain) : ''}">
-    <p class="sv sv-in"><span class="sv-ic" aria-hidden="true">✔</span><b>${p ? '英語のものさしに収録されている語です' : '英語のものさしの辞書に収録されている基本語です'}</b></p>
-    <p class="srch-msg">${p ? SRCH_MSG[stt.st] : SRCH_MSG.base}</p>
+    <p class="sv sv-in"><span class="sv-ic" aria-hidden="true">✔</span><b>${p || g || (two && two.card) ? '英語のものさしに収録されている語です' : '英語のものさしの辞書に収録されている基本語です'}</b></p>
+    <p class="srch-msg">${msg}</p>
     ${hit.how === 'form' ? `<p class="srch-form">「<span lang="en">${esc(q)}</span>」そのものは見出し語になく、変化形とみなして「<span lang="en">${esc(e.w)}</span>」を表示しています。</p>` : ''}
     <div class="srch-head"><h2 class="srch-w" lang="en">${esc(e.w)}</h2>${srchLvPill(k)}
       <div class="srch-btns">${vPlayBtns(k)}<button class="ib ${on ? 'on' : ''}" data-save="${esc(k)}" title="単語帳に入れる">${on ? '★' : '☆'}</button></div></div>
     ${e.ipa ? `<p class="srch-ipa"><span class="ipa">/${esc(e.ipa)}/</span></p>` : ''}
-    <p class="srch-ja"><span class="pos">${esc(POS[e.p] || e.p || '')}</span>${esc(e.ja)}</p>
-    ${entryAlerts(k, true)}
+    <p class="srch-ja"><span class="pos">${esc(e.pos || (DICT[k] || {}).p || '')}</span>${esc(e.ja)}</p>
+    ${g ? vNoteHTML(k) : entryAlerts(k, true)}
     ${exHTML(k)}
+    ${two ? srchUgHTML(two) : ''}
     ${p ? `<h3 class="srch-h3">学習の状況</h3><dl class="srch-st"><dt>単語4択</dt><dd>${esc(stt.a)}</dd><dt>単語帳</dt><dd id="srchWst">${esc(stt.b)}</dd></dl>` : ''}
     ${where.length ? `<h3 class="srch-h3">このサイトで出会える場所</h3><ul class="srch-where">${where.join('')}</ul>` : ''}
     ${srchExtHTML(e.w, false)}
@@ -1852,7 +2027,7 @@ function srchMissHTML(q) {
   const w = q.toLowerCase(), near = srchNear(w), pre = srchPrefix(w, 8).filter(k => !near.includes(k));
   return `<article class="srch-card card">
     <p class="sv sv-out"><span class="sv-ic" aria-hidden="true">🌏</span><b>英語のものさしの外の語です</b></p>
-    <p class="srch-msg">「<span lang="en">${esc(q)}</span>」は、このサイトの辞書（${Object.keys(DICT).length.toLocaleString()}語・熟語）に載っていません。</p>
+    <p class="srch-msg">「<span lang="en">${esc(q)}</span>」は、このサイトの辞書（US-GAAPの用語も含めて${srchKeys().length.toLocaleString()}語・熟語）に載っていません。</p>
     ${near.length ? `<div class="srch-near"><p class="srch-near-l">つづりが違うだけかもしれません。もしかして：</p>${near.map(srchChip).join('')}</div>` : ''}
     ${pre.length ? `<div class="srch-near"><p class="srch-near-l">「<span lang="en">${esc(q)}</span>」で始まる語：</p>${pre.map(srchChip).join('')}</div>` : ''}
     ${SRCH_HUMBLE}
@@ -1869,7 +2044,7 @@ function srchJaHTML(q) {
   return `<article class="srch-card card">
     <p class="sv sv-in"><span class="sv-ic" aria-hidden="true">✔</span><b>意味に「${esc(q)}」を含む語：${r.length.toLocaleString()}件</b></p>
     <p class="srch-msg">語を押すと、発音・例文と、このサイトで出会える場所が出ます。</p>
-    <ul class="srch-jl">${r.slice(0, SRCH_JA_MAX).map(k => { const e = DICT[k]; return `<li><button type="button" data-sq="${esc(k)}"><span class="srch-jw" lang="en">${esc(e.w)}</span>${srchLvPill(k)}<span class="srch-jm"><span class="pos">${esc(POS[e.p] || e.p || '')}</span>${hl(e.ja)}</span></button></li>`; }).join('')}</ul>
+    <ul class="srch-jl">${r.slice(0, SRCH_JA_MAX).map(k => { const e = vCard(k); return `<li><button type="button" data-sq="${esc(e.w)}"><span class="srch-jw" lang="en">${esc(e.w)}</span>${srchLvPill(k)}<span class="srch-jm"><span class="pos">${esc(e.pos)}</span>${hl(e.ja)}</span></button></li>`; }).join('')}</ul>
     ${r.length > SRCH_JA_MAX ? `<p class="muted small">ほか${(r.length - SRCH_JA_MAX).toLocaleString()}件。ことばを足すと絞り込めます。</p>` : ''}
     ${srchExtHTML(q, true)}</article>`;
 }
@@ -1939,7 +2114,7 @@ routes.search = () => {
     });
   };
   if (!q) { $('#srchf input').focus(); done(); return; }
-  Promise.all([loadEx(), loadListenIdx()]).then(() => {
+  Promise.all([loadEx(), loadListenIdx(), loadUG()]).then(() => {
     if (location.hash !== h0 || n0 !== srchSeq || !$('#srchRes')) return;   // 待つあいだに別のページ・別の語へ移っていたら何もしない
     // この履歴の項目に語を覚えておく（戻る・進むで戻ってきたときに同じ結果を出すため。URL は変えない）
     try { history.replaceState({ sq: q }, ''); } catch (e) { /* 使えない環境では覚えない */ }
@@ -1978,9 +2153,9 @@ routes.stats = () => {
   <section class="page-head"><h1>学習記録</h1><p>記録はこのブラウザの中だけに保存されています。別の端末とは共有されません。</p></section>
   <div class="card st-card"><h2 class="sec-title sm">直近4週間 <small class="muted">${streak()}日連続</small></h2>
     <div class="heat">${days.map(x => `<span class="hc h${x.n === 0 ? 0 : x.n < 5 ? 1 : x.n < 15 ? 2 : 3}" title="${x.m}/${x.dd}：${x.n}問"></span>`).join('')}</div></div>
-  <div class="card st-card"><h2 class="sec-title sm">単語4択 <small class="muted">2回続けて正解した語を「覚えた」と数えます</small></h2>${VLV.map(v => { const c = vCount(vLists()[v.id]); const p = c.all ? Math.round(c.known / c.all * 100) : 0; return `<div class="bar-row"><span class="bar-l">${esc(v.short)}（${c.all.toLocaleString()}語）</span><span class="bar"><span style="width:${p}%"></span></span><span class="bar-v">${p}%<small> (${c.known}/${c.all})</small></span></div>`; }).join('')}</div>
+  <div class="card st-card"><h2 class="sec-title sm">単語4択 <small class="muted">2回続けて正解した語を「覚えた」と数えます</small></h2>${VLV.flatMap(v => [v].concat(v.id === 'M' ? VMIX.map(o => VORG[o]) : [])).map(v => { const c = vCount(vLists()[v.id]); return `<div class="bar-row ${VMIX.includes(v.id) ? 'bar-in' : ''}"><span class="bar-l">${esc(v.short)}（${c.all.toLocaleString()}語）</span><span class="bar"><span style="width:${c.p}%"></span></span><span class="bar-v">${c.p}%<small> (${c.known}/${c.all})</small></span></div>`; }).join('')}</div>
   <div class="card st-card"><h2 class="sec-title sm">分野別の正答率</h2>${bars(byCat)}</div>
-  <div class="card st-card"><h2 class="sec-title sm">レベル別</h2>${bars(byLv)}</div>
+  <div class="card st-card"><h2 class="sec-title sm">レベル別</h2>${bars(byLv)}<p class="muted small">※ US-GAAP・英文会計の穴埋めは、標準をLv.B、難しめをLv.Aに数えています。</p></div>
   <div class="card st-card"><h2 class="sec-title sm">題材別</h2>${bars(byTp)}</div>
   <div class="card st-card"><h2 class="sec-title sm">長文の記録</h2>${reads.length ? `<table class="rtable"><tbody>${reads.map(([id, r]) => { const p = (E.PASSAGES || []).find(x => x.id === id); return p ? `<tr><td><a href="#reading/${id}">${esc(p.title)}</a></td><td>${r.score}/${r.total}</td><td>${r.wpm ? r.wpm + '語/分' : ''}</td></tr>` : ''; }).join('')}</tbody></table>` : '<p class="muted">まだありません。</p>'}</div>
   <p class="center"><button class="btn btn-line btn-sm" id="reset">学習記録をすべて消す</button></p>`;

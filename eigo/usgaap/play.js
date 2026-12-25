@@ -150,14 +150,8 @@ FIG.quiz = el => {
 };
 
 /* ---------------- 用語の問題づくり ---------------- */
-// 意味が重なり、選択肢に並ぶと答えが割れる語の組
-const SYN = [['net sales', 'revenue', 'top line'], ['net income', 'bottom line', 'net income attributable to', 'book income'], ['reconcile', 'tie out', 'reconciliation', 'true-up', 'rate reconciliation', 'rollforward', 'adjusting entry'], ['write down', 'write off', 'impairment', 'charge'], ['depreciation', 'amortization', 'accumulated depreciation', 'accelerated depreciation', 'straight-line method'], ['variance', 'flux analysis'], ['accrue', 'accrual basis', 'recognize', 'accrued expenses', 'provision', 'journal entry'], ['deferred revenue', 'contract liability'], ['unbilled receivable', 'contract asset'], ['forecast', 'guidance', 'estimate', 'budget'], ['overhead', 'fixed costs'], ['fair value', 'net realizable value'], ['cycle time', 'lead time'], ['capacity', 'throughput', 'utilization'], ['probable', 'more likely than not', 'reasonably possible'], ['disclose', 'supplemental disclosure', 'notes to the financial statements'], ['outsourced semiconductor assembly and test', 'back-end', 'packaging', 'turnkey'], ['provision', 'income tax expense', 'charge', 'current tax'], ['uncertain tax position', 'unrecognized tax benefit'], ['tax audit', 'assessment', 'external auditor'], ['immaterial', 'materiality'], ['equity', 'stockholder', 'common stock'], ['tax credit', 'deduction'], ['debit', 'credit'], ['close the books', 'cutoff'], ['supporting documentation', 'audit trail'], ['repayment', 'collection', 'proceeds'], ['noncurrent', 'long-term debt'], ['liquidity', 'working capital'], ['due', 'maturity'], ['outstanding', 'due', 'open item'], ['one-time', 'restructuring charge'], ['subsidiary', 'intercompany'], ['die', 'chiplet'], ['forward contract', 'derivative', 'hedge']];
-const syn = Object.create(null); SYN.forEach((g, i) => g.forEach(w => { (syn[w] = syn[w] || []).push(i); }));
-const parts = s => s.replace(/[（(][^）)]*[）)]/g, '').split(/[・、／\s]/).filter(x => x.length > 1);
-function near(a, b) {
-  const x = syn[a.w], y = syn[b.w]; if (x && y && x.some(i => y.indexOf(i) >= 0)) return true;
-  return parts(a.ja).some(p => parts(b.ja).some(q => p === q || (p.length > 2 && q.indexOf(p) >= 0) || (q.length > 2 && p.indexOf(q) >= 0)));
-}
+// 意味が重なり、選択肢に並ぶと答えが割れる語かどうかは、look.js の near で調べる（アプリの単語4択と共通）
+const near = window.UGL.near;
 const verb = t => /(する|す|る|う|く|つ|む|ぶ|ぐ)$/.test(t.ja.replace(/[（(][^）)]*[）)]/g, ''));
 function others(t, n) {
   const kind = verb(t), pool = shuffle(TERMS.filter(x => x !== t && !near(t, x)));
