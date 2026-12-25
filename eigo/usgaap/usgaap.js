@@ -1,6 +1,6 @@
 /* =========================================================
    US-GAAPのものさし  usgaap.js（本体：章の切り替え・音声・用語のふきだし・図）
-   ・問題とゲームは play.js、用語のデータは terms.js
+   ・問題とゲームは play.js、用語のデータは terms.js と words.js、その引き方は look.js
    ・会社の数字は index.html の表（tr[data-k]）が唯一の元データ。図はその表を読んで描く。
      次の年度の数字に替えるときは、表と本文を直せば図も変わる
    ・外部へは何も送らない。進み具合は、このブラウザの中（localStorage）だけに残す
@@ -17,86 +17,8 @@ const dayKey = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2,
 
 /* ---------------- 用語 ---------------- */
 const CAT = { b: 'BS', p: 'PL', c: 'CF', e: '資本・OCI・為替', g: 'US-GAAPの考え方', t: '税務', r: '決算・報告', o: '半導体の後工程' };
-const SIDE = { A: '資産', L: '負債', Q: '資本', R: '収益', X: '費用' };
-const TERMS = (window.EIGO && window.EIGO.USGAAP || []).map(a => ({ w: a[0], ipa: a[1], c: a[2], side: a[3], ja: a[4], note: a[5], ex: a[6], exja: a[7] }));
-const T = Object.create(null);
-TERMS.forEach(t => { T[t.w.toLowerCase()] = t; });
-const term = k => T[String(k).toLowerCase()];
-const plain = s => s.replace(/\*\*/g, '');
-
-/* ---------------- 単語と言い回し（words.js） ----------------
-   用語集の310語のほかに、ページに出てくる単語と言い回しも引けるようにする。
-   WD：見出し → {w, p:品詞, ja, ipa, x:例文, au:音声の名前}　　PH：最初の語 → 言い回しの一覧（長い順） */
-const WD = Object.create(null), PH = Object.create(null);
-const SENT = (window.EIGO && EIGO.UGSENT || '').trim().split('\n').map(l => l.split('|'));
-const lowKey = s => s.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
-// 変化形の、もとの形の候補（近いものから順）
-function forms(w) {
-  const c = [w], add = x => { if (x.length > 1 && c.indexOf(x) < 0) c.push(x); }, cut = n => w.slice(0, -n);
-  if (w.endsWith("'s")) add(cut(2));
-  if (w.endsWith('ies')) add(cut(3) + 'y');
-  if (w.endsWith('s') && !w.endsWith('ss')) add(cut(1));
-  if (w.endsWith('es')) add(cut(2));
-  if (w.endsWith('ied')) add(cut(3) + 'y');
-  if (w.endsWith('ed')) { add(cut(1)); add(cut(2)); if (/(.)\1ed$/.test(w)) add(cut(3)); }
-  if (w.endsWith('ing')) { add(cut(3) + 'e'); add(cut(3)); if (/(.)\1ing$/.test(w)) add(cut(4)); }
-  if (w.endsWith('er')) { add(cut(1)); add(cut(2)); if (/(.)\1er$/.test(w)) add(cut(3)); }
-  if (w.endsWith('est')) { add(cut(2)); add(cut(3)); }
-  if (w.endsWith('ly')) add(cut(2));
-  return c;
-}
-const wordsOf = s => lowKey(s).split(/,\s*|[\s-]+/).filter(Boolean);
-(function () {
-  (window.EIGO && EIGO.UGWORDS || '').trim().split('\n').forEach(l => {
-    const a = l.split('|'); if (!a[0]) return;
-    if (a[1] === '=') { WD[a[0]] = { to: a[2] }; return; }                    // 別のつづり → 見出し
-    WD[/[A-Z]{2}|^[A-Z]$|\d/.test(a[0]) ? a[0] : lowKey(a[0])] = { w: a[0], p: a[1], ja: a[2], ipa: a[3], x: a[4] || '', au: a[5] ? a[0] + ' (' + a[1] + ')' : a[0] };
-  });
-  const put = (w, k) => { const ws = wordsOf(w); if (ws.length < 2) return; const gap = lowKey(w).split(/[^\s,-]+/).slice(1, -1); (PH[ws[0]] = PH[ws[0]] || []).push({ ws, gap, k }); };
-  TERMS.forEach(t => put(t.w, t.w.toLowerCase()));
-  Object.keys(WD).forEach(k => put(k, WD[k].to || k));
-  Object.keys(PH).forEach(k => PH[k].sort((a, b) => b.ws.length - a.ws.length));
-})();
-const entry = k => T[k] || WD[k] || T[lowKey(k)] || WD[lowKey(k)] || null;
-function lookWord(raw) {
-  if (WD[raw] && raw !== raw.toLowerCase()) return WD[raw].to || raw;         // AI、BEAT のような、大文字のつづりの見出し
-  if (/^[A-Z&]{2,}s$/.test(raw) && WD[raw.slice(0, -1)]) return raw.slice(0, -1);   // IDMs、OEMs
-  const f = forms(lowKey(raw));
-  for (let i = 0; i < f.length; i++) { if (T[f[i]]) return f[i]; if (WD[f[i]]) return WD[f[i]].to || f[i]; }
-  return null;
-}
-const same = (a, b) => a === b || forms(a).indexOf(b) >= 0 || forms(b).indexOf(a) >= 0;
-const TOK = /U\.S\.|\d+-[KQ]\b|Q[1-4]\b|(?:US|J)-GAAP|(?:PP|SG|MD|[RQ])&[A-Z]\b|\bp\.(?=\s?\d)|[A-Za-z]+(?:['’][A-Za-z]+)*/g;
-// 文字列の中の、引ける単語と言い回しの位置：[{s:始め, e:終わり, k:見出し}]
-const unitMemo = new Map();
-function units(text, skip) {                                                   // skip：この見出しだけは使わない（言い回しを、ばらばらの語に分けるとき）
-  if (!skip && unitMemo.has(text)) return unitMemo.get(text);
-  const tk = [], out = []; let m; TOK.lastIndex = 0;
-  while ((m = TOK.exec(text))) tk.push({ s: m.index, e: m.index + m[0].length, w: m[0], l: lowKey(m[0]) });
-  for (let i = 0; i < tk.length; i++) {
-    let hit = null, best = -1;
-    const heads = forms(tk[i].l);
-    for (let h = 0; h < heads.length; h++) for (const p of PH[heads[h]] || []) {
-      if (i + p.ws.length > tk.length || p.k === skip) continue;
-      let ok = true, pt = p.ws[0] === tk[i].l ? 1 : 0;
-      for (let k = 1; k < p.ws.length && ok; k++) {
-        const gap = text.slice(tk[i + k - 1].e, tk[i + k].s), g = p.gap[k - 1];
-        ok = same(tk[i + k].l, p.ws[k]) && (/^(?:[\s\u00a0]+|-)$/.test(gap) || (g.indexOf(',') >= 0 && /^,\s*$/.test(gap)));
-        pt += (tk[i + k].l === p.ws[k] ? 1 : 0) + ((g === '-') === (gap === '-') ? .5 : 0);
-      }
-      if (ok && (!hit || p.ws.length > hit.ws.length || (p.ws.length === hit.ws.length && pt > best))) { hit = p; best = pt; }
-    }
-    if (hit) { out.push({ s: tk[i].s, e: tk[i + hit.ws.length - 1].e, k: hit.k }); i += hit.ws.length - 1; continue; }
-    const w = tk[i].w, pre = text[tk[i].s - 1] || '';
-    if (/\d/.test(pre) && w !== 'M') continue;                                 // 1A、48D などの英字
-    if (w.length === 1 && w !== 'M' && !(w === 'a' ? /^$|[\s“"(（]/.test(pre) && /^(?:\s|$)/.test(text.slice(tk[i].e)) : /^[AI]$/.test(w) && /^\s+[a-z]/.test(text.slice(tk[i].e)))) continue;
-    if (w === 'M' && !/\d/.test(pre)) continue;
-    const k = lookWord(w); if (k) out.push({ s: tk[i].s, e: tk[i].e, k });
-  }
-  if (!skip) unitMemo.set(text, out);
-  return out;
-}
-/* 単語と言い回し：ここまで */
+// 用語・単語・言い回しの引き方は look.js（アプリの単語4択・単語検索と共通）
+const { SIDE, TERMS, T, term, plain, SENT, units, info, parts } = window.UGL;
 const hl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<span class="hl">$1</span>');
 
 /* ---------------- 保存 ---------------- */
@@ -170,27 +92,10 @@ function toast(m) {
    点線の用語だけでなく、本文・図・表・例文のどの英語でも同じ。ページの中身は書き換えず、
    カーソルの下にある文字を調べて、その単語や言い回しを引く */
 const POS = { n: '名', v: '動', adj: '形', adv: '副', prep: '前', conj: '接', pron: '代', det: '限', aux: '助', phr: '句', num: '数', pn: '固', int: '間' };
-// 見出しを引いて、ふきだしに出す中身にする
-function info(w) {
-  const k = T[w] || WD[w] ? w : T[lowKey(w)] || WD[lowKey(w)] ? lowKey(w) : lookWord(w), t = T[k];
-  if (t) return { k, w: t.w, ipa: t.ipa, ja: t.ja, side: t.side, note: t.note, ex: t.ex, exja: t.exja, au: t.w };
-  let e = WD[k]; if (e && e.to) return info(e.to);
-  if (!e) return null;
-  const x = !e.x ? null : e.x[0] === 't' ? [plain(TERMS[+e.x.slice(1)].ex), TERMS[+e.x.slice(1)].exja] : SENT[+e.x];
-  return { k, w: e.w, p: e.p, ipa: e.ipa, ja: e.ja, ex: x ? markIn(x[0], k) : '', exja: x ? x[1] : '', au: e.au };
-}
-// 例文の中の、その語のところに印（**）をつける
-function markIn(en, k) {
-  let u = units(en).find(x => x.k === k), m;
-  if (!u) { TOK.lastIndex = 0; while ((m = TOK.exec(en))) if (lookWord(m[0]) === k) { u = { s: m.index, e: m.index + m[0].length }; break; } }
-  return u ? en.slice(0, u.s) + '**' + en.slice(u.s, u.e) + '**' + en.slice(u.e) : en;
-}
 // 語のつくり：2語以上の用語や言い回しを、ばらばらの語の意味で見せる
-const MINOR = /^(?:an?|the|of|and|or|for|to|in|on|at|by|with|from|as|per|is|are|be|do|we|me|I|am|net)$/;
-const gist = ja => ja.replace(/[（(][^）)]*[）)]/g, '').split(/[；・、。]/)[0].trim();
 function partsOf(e) {
-  const o = units(e.w, e.k).map(u => ({ t: e.w.slice(u.s, u.e), k: u.k })).filter(u => !MINOR.test(u.t));
-  return o.length < 2 ? '' : `<div class="pop-mk"><b>語のつくり</b>${o.map(u => `<button type="button" data-look="${esc(u.k)}"><span class="en" lang="en">${esc(u.t)}</span> ${esc(gist(info(u.k).ja))}</button>`).join('<i>＋</i>')}</div>`;
+  const o = parts(e);
+  return o.length < 2 ? '' : `<div class="pop-mk"><b>語のつくり</b>${o.map(u => `<button type="button" data-look="${esc(u.k)}"><span class="en" lang="en">${esc(u.t)}</span> ${esc(u.ja)}</button>`).join('<i>＋</i>')}</div>`;
 }
 // 和訳が近くに見えていない英文では、ふきだしに文の意味も出す（用語の例文と、words.js の UGSENT にある文）
 const SJ = Object.create(null);
@@ -218,9 +123,16 @@ const sameHit = (a, b) => !!a && !!b && a.el === b.el && a.n === b.n && a.s === 
 const inBox = (r, x, y, m) => x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
 // 問題に答える前は、問いと選択肢の上では出さない（答えが見えてしまうため）。穴埋めの文は、読むために引ける
 function hush(el) {
+  const st = el.closest('.st-opts'); if (st && !$('details[open]', st.parentElement)) return true;       // 穴埋めの一覧ページの選択肢
   const q = el.closest('.qz'), part = q && el.closest('.qs,.opts,.bigq,.bins,.pm2');
   if (!part || !$('.opts .opt:not(:disabled),.bins button,.pm2 button:not(:disabled)', q)) return false;
   return !(part.classList.contains('qs') && $('.blank', part));
+}
+// 答える前の穴埋めの文から引いたときは、選択肢の語が入った例文とメモを、ふきだしに出さない（答えが見えてしまうため）
+function spoils(el, t) {
+  const a = el && t && el.closest('.qz'), s = el && t && el.closest('.st-q');
+  const o = a && $('.qs .blank', a) ? $$('.opts .opt:not(:disabled) .opt-t', a) : s && !$('details[open]', s) ? $$('.st-opts li', s) : [];
+  return o.some(x => { const w = normText(x.textContent); return /[A-Za-z]/.test(w) && new RegExp('(^|[^A-Za-z])' + w.replace(/[^A-Za-z0-9 ]/g, '\\$&') + '([^A-Za-z]|$)', 'i').test(normText(t)); });
 }
 // 画面の位置（x, y）にある英語を探す：{el, n:文字のノード, s, e:何文字目か, k:見出し, t:表記, b:位置}
 function hitAt(x, y, el) {
@@ -253,13 +165,14 @@ const PARTS = { 'p-what': ['何が', 'この文の主語。まず「どの行の
 function fillPop(e, h) {
   const sq = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
   const form = h.t && sq(h.t) !== sq(e.w) ? `<div class="pop-form"><span class="en" lang="en">${esc(h.t)}</span> は、この語の変化形</div>` : '', sj = h.el ? sentAt(h.el) : '';
+  const at = h.el || (cur && cur.el), noEx = e.ex && spoils(at, plain(e.ex));
   const ro = h.el && h.el.closest('.sent span'), rk = ro && Object.keys(PARTS).find(k => ro.classList.contains(k));
   pop.innerHTML = `<button class="pop-x" type="button" aria-label="閉じる">×</button>
     <div class="pop-head"><div><div class="pop-w" lang="en">${esc(e.w)}</div>${form}</div></div>
     <div class="pop-ipa">${e.ipa ? `<span class="ipa" lang="en">/${esc(e.ipa)}/</span>` : ''}<span class="pop-btns">${wordBtn(e.au, 'us', e.w)}${wordBtn(e.au, 'uk', e.w)}${starBtn(e.w)}</span></div>
     <div class="pop-ja">${e.p && POS[e.p] ? `<span class="pos">${POS[e.p]}</span>` : ''}<b>${esc(e.ja)}</b>${e.side ? ` <span class="pill pill-line">${SIDE[e.side]}</span>` : ''}</div>
-    ${e.note ? `<p class="pop-note">${esc(e.note)}</p>` : ''}${partsOf(e)}
-    ${e.ex ? `<div class="pop-ex"><p class="en" lang="en">${sayBtn(plain(e.ex))} ${hl(e.ex)}</p><p class="ja">${esc(e.exja)}</p></div>` : ''}
+    ${e.note && !spoils(at, e.note) ? `<p class="pop-note">${esc(e.note)}</p>` : ''}${partsOf(e)}
+    ${noEx ? '<p class="pop-note">例文は、答えたあとに出ます（選択肢の語が入っているため）。</p>' : e.ex ? `<div class="pop-ex"><p class="en" lang="en">${sayBtn(plain(e.ex))} ${hl(e.ex)}</p><p class="ja">${esc(e.exja)}</p></div>` : ''}
     ${sj && sj !== e.exja ? `<p class="pop-sj"><b>いまの文の意味</b>${esc(sj)}</p>` : ''}${rk ? `<p class="pop-sj"><b>この部分の役割</b>${PARTS[rk][0]}</p>` : ''}`;
 }
 function openPop(h) {
@@ -315,6 +228,7 @@ d.addEventListener('click', ev => {
     else openPop(btnHit(b, ev.clientX, ev.clientY));
     return;
   }
+  if ((b = e.closest('[data-src]'))) { Snd.play(b.dataset.src, b); return; }                             // 語の一覧・穴埋めの一覧ページの音声
   if ((b = e.closest('[data-word]'))) { Snd.play(srcWord(b.dataset.word, b.dataset.ac), b); return; }
   if ((b = e.closest('[data-say]'))) { Snd.play(srcSent(b.dataset.say), b); return; }
   if ((b = e.closest('[data-star]'))) {

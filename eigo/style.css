@@ -92,7 +92,8 @@ h1,h2,h3{font-weight:900;line-height:1.45;letter-spacing:.02em}
 @media (min-width:721px) and (max-width:1100px){.top-in{gap:10px}.nav a{padding-left:6px;padding-right:6px}.srch-btn+.theme-btn,.theme-btn+.set-btn{margin-left:-2px}.top-in .ib{padding-left:6px;padding-right:6px}}
 /* 検索ボタン（虫めがね）を足した分、PCではメニューの左右の余白と間を少し詰める */
 @media (min-width:721px){.nav{gap:2px}}
-@media (min-width:1101px){.nav a{padding-left:10px;padding-right:10px}}
+@media (min-width:1101px){.nav a{padding-left:7px;padding-right:7px}}  /* 単語帳の数字が付いても、1段に収まるように */
+@media (min-width:721px) and (max-width:1199px){.gbar-in{gap:5px}.gbar a{padding-left:8px;padding-right:8px}.gbar-sep{margin:0 3px}}
 
 /* ---------- ボタン類 ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 26px;border-radius:999px;border:none;font-size:15.5px;font-weight:900;letter-spacing:.04em;text-decoration:none;cursor:pointer;transition:transform .15s,box-shadow .15s,filter .15s;color:var(--ink)}
@@ -163,6 +164,12 @@ h1,h2,h3{font-weight:900;line-height:1.45;letter-spacing:.02em}
 .pop-idm{background:var(--grape-s);border-radius:12px;padding:8px 10px;margin:0 22px 10px 0}
 .pop-idm .pop-ja{margin-top:2px}
 .pop-none{color:var(--sub)}
+/* US-GAAPの語のポップアップ（アプリの中だけ。特設ページのふきだし .tpop の見た目は usgaap.css にある） */
+.pop:not(.tpop) .pop-note{margin-top:5px;font-size:13px;color:var(--sub)}
+.pop:not(.tpop) .pop-ex{display:flex;gap:8px;align-items:flex-start;margin-top:8px;padding:8px 10px;border-radius:12px;background:var(--sky-s);font-size:13px}
+.pop:not(.tpop) .pop-ex p{margin:0}
+.pop:not(.tpop) .pop-ex span{font-family:var(--en);font-size:15px}
+.pop:not(.tpop) .pop-ex .ib{flex:none}
 .alert{margin-top:10px;border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.6}
 .alert b{display:block;font-size:12px;letter-spacing:.06em;margin-bottom:2px}
 .alert small{display:block;margin-top:4px;color:var(--sub);font-size:12px}
@@ -403,6 +410,7 @@ legend{font-weight:900;font-size:14px;margin-bottom:8px}
 .wrow{display:grid;grid-template-columns:auto auto 1fr auto auto auto;align-items:center;gap:10px;padding:10px 14px}
 .wrow .w{font-family:var(--en);font-size:17px;font-weight:600}
 .wrow-ja{font-size:14px}
+.wrow-alt{display:block;font-size:12px;color:var(--sub)}
 .wrow-box{color:var(--sun-d);letter-spacing:1px;font-size:12px}
 .empty{padding:26px;text-align:center;max-width:620px}
 .flash{padding:30px 28px;text-align:center}
@@ -417,7 +425,9 @@ legend{font-weight:900;font-size:14px;margin-bottom:8px}
 .heat{display:grid;grid-template-columns:repeat(14,1fr);gap:5px;max-width:520px}
 .hc{aspect-ratio:1;border-radius:6px;background:var(--track)}
 .hc.h1{background:#FFE69A}.hc.h2{background:var(--sun)}.hc.h3{background:var(--leaf)}
-.bar-row{display:grid;grid-template-columns:11em 1fr 7em;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.bar-row{display:grid;grid-template-columns:11em 1fr 8em;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.bar-in .bar-l{padding-left:1em;color:var(--sub)}
+.bar-in .bar{height:8px}
 .bar{height:12px;background:var(--track);border-radius:999px;overflow:hidden}
 .bar span{display:block;height:100%;background:linear-gradient(90deg,var(--sun),var(--leaf));border-radius:999px}
 .bar-v{font-family:var(--num);font-weight:800}
@@ -478,6 +488,7 @@ legend{font-weight:900;font-size:14px;margin-bottom:8px}
   .wrow{grid-template-columns:auto auto 1fr auto;row-gap:2px}
   .wrow-ja{grid-column:1/-1;order:5}
   .bar-row{grid-template-columns:8em 1fr 5.5em;font-size:13px}
+  .bar-in .bar-l{padding-left:.6em;font-size:12px}
   .page-head h1{font-size:25px}
   .flash-w{font-size:30px}
 }
@@ -532,6 +543,11 @@ legend{font-weight:900;font-size:14px;margin-bottom:8px}
 .humble{margin:14px 0 0;padding:14px 18px;border-radius:14px;background:var(--sun-s);border:1px solid var(--sun-line)}
 .humble-t{margin:0 0 4px;font-family:var(--en);font-size:22px;font-weight:600;font-style:italic;color:var(--sun-t)}
 .humble p:last-child{margin:0;font-size:14.5px}
+/* ふつうの語の結果に足す、US-GAAPでの意味 */
+.srch-ug{margin-top:18px;padding:12px 16px 14px;border-radius:14px;border:1.5px solid var(--teal);background:var(--card)}
+.srch-ug .srch-h3{margin:0 0 6px}
+.srch-ug-a{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0;font-size:13.5px}
+.srch-ug-a span{flex-basis:100%}
 .srch-ext{margin-top:18px;padding-top:14px;border-top:1px dashed var(--line2)}
 .srch-ext-l{margin:0 0 8px;font-size:13.5px;font-weight:800}
 .srch-ext-l small{font-weight:500;color:var(--sub)}
@@ -646,10 +662,23 @@ legend{font-weight:900;font-size:14px;margin-bottom:8px}
 .vlv-st{grid-column:1/-1;font-size:13px;color:var(--sub)}
 .vbar{display:block;height:8px;border-radius:999px;background:var(--track);overflow:hidden}
 .vbar span{display:block;height:100%;background:linear-gradient(90deg,var(--sun),var(--leaf));border-radius:999px}
+/* 「総合」の枠：横いっぱいに置き、内訳（2級・準1級・US-GAAP）を見せる */
+.vlv-w{grid-column:1/-1;border-color:var(--sun)}
+.vmix{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 18px;grid-column:1/-1;max-width:860px}
+.vlv .vmix{margin-top:6px;padding-top:10px;border-top:1px dashed var(--line2)}
+.vmix-i{display:grid;grid-template-columns:auto 1fr;gap:5px 8px;align-items:center}
+.vmix-i .vbar{grid-column:1/-1;height:6px}
+.vmix-n{font-family:var(--num);font-size:13px;color:var(--sub);text-align:right;white-space:nowrap}
+.h1-sub{display:block;margin-top:4px;font-size:.5em;font-weight:700;line-height:1.5;color:var(--sub)}
 .vq-setf{padding:14px 18px;margin:0 0 16px;max-width:860px}
+.vq-setf~.sec-title{margin-top:28px}
 .vq-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:2px 0}
 .vq-lab{font-size:13px;font-weight:800;color:var(--sub);min-width:7.5em}
 .chk{display:inline-flex;align-items:center;gap:6px;font-size:14px;margin:4px 16px 4px 0;cursor:pointer}
+/* 頭文字を押すと、その文字が始まるステージへ動く */
+.vjump{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 12px}
+.vjump button{min-width:36px;height:36px;padding:0 8px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font-family:var(--num);font-weight:800;font-size:14px;cursor:pointer}
+.vjump button:hover{background:var(--sun-s);border-color:var(--sun)}
 .vstages{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:0 0 18px}
 .vstage{display:grid;gap:4px;text-align:left;padding:12px 14px;cursor:pointer;font:inherit;color:var(--ink);border:1px solid var(--line);transition:transform .15s,box-shadow .15s}
 .vstage:hover{transform:translateY(-2px);box-shadow:var(--shadow-l)}
@@ -659,6 +688,7 @@ legend{font-weight:900;font-size:14px;margin-bottom:8px}
 .vqwrap{max-width:780px;margin:0 auto;padding-top:26px}
 .vq-prompt{text-align:center;margin:0 0 18px}
 .vq-w{font-family:var(--en);font-size:40px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.vq-wl{font-size:30px}
 .vq-ipa{font-family:var(--en);color:var(--sub);font-size:16px;margin:4px 0}
 .vq-btns{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:6px 0 0}
 .vq-ask{font-size:26px;font-weight:800;margin:6px 0 4px;line-height:1.5}
@@ -674,6 +704,11 @@ legend{font-weight:900;font-size:14px;margin-bottom:8px}
 .vq-ans-w{font-family:var(--en);font-size:28px;font-weight:600}
 .vq-mean{font-size:16px;margin:12px 0 6px;text-align:center}
 .vq-mean .pos{margin-right:6px}
+/* 答えの画面の説明：メモ・語のつくり・ふだんの意味・US-GAAPでの意味 */
+.vq-note{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;margin:8px 0 0;font-size:14px;line-height:1.75}
+.vq-note>b{padding:1px 9px;border-radius:999px;background:var(--teal-s);color:var(--teal-t);font-size:11.5px;font-weight:800;white-space:nowrap}
+.vq-note i{margin:0 .35em;font-style:normal;color:var(--sub)}
+.vq-note .w{font-family:var(--en);font-weight:600}
 .vq-ex{margin:12px 0 0;padding:12px 16px;border-radius:14px;background:var(--sky-s)}
 .vq-ex-lab{margin:0 0 2px;font-size:12px;font-weight:800;color:var(--sky-d)}
 .vq-ex-en{font-family:var(--en);font-size:17.5px;line-height:1.75;margin:0}
@@ -684,7 +719,7 @@ legend{font-weight:900;font-size:14px;margin-bottom:8px}
 .vq-rv-w{font-family:var(--en);font-size:17px;font-weight:600}
 .vq-rv-m{font-size:14px;color:var(--sub)}
 .vq-rv-st{font-size:12px;font-weight:800;color:var(--leaf-d)}
-@media (max-width:720px){.vlv-grid{grid-template-columns:1fr}.vqwrap .opts{grid-template-columns:1fr}.vq-w{font-size:34px}.vq-rv{grid-template-columns:auto auto auto 1fr}.vq-rv-st{display:none}}
+@media (max-width:720px){.vlv-grid{grid-template-columns:1fr}.vmix{grid-template-columns:1fr;gap:8px}.vstages{grid-template-columns:repeat(2,1fr);gap:8px}.vstage{padding:10px 12px}.vst-w{white-space:normal;font-size:13px;line-height:1.45}.vqwrap .opts{grid-template-columns:1fr}.vq-w{font-size:34px}.vq-wl{font-size:25px}.vq-rv{grid-template-columns:auto auto auto 1fr}.vq-rv-st{display:none}}
 @media (hover:none){.vqwrap .kbd{display:none}}
 
 /* =========================================================
