@@ -677,7 +677,7 @@ routes.home = () => {
     <a class="mode card" href="#confuse"><span class="mode-ic">🔍</span><h2>紛らわしい語ドリル</h2><p>conform / confirm のような一文字違い・似た意味の語 ${CONF.length}組。違う文字に色がつくので、目で見て区別できます。</p></a>
     <a class="mode card" href="#words"><span class="mode-ic">⭐</span><h2>単語帳と復習</h2><p>☆で入れた語と、間違えた問題の語を、忘れかけた頃に出し直します（間隔反復）。 <span class="badge" data-due hidden></span></p></a>
     <a class="mode card" href="/eigo/maekara/"><span class="mode-ic">🎬</span><h2>動画：前から読む4ステップ</h2><p>返り読みのクセを直す約17分の解説動画。スラッシュ・ツッコミ・映像化・音読の4ステップと、単語は分かるのに意味がズレる原因TOP4を、練習問題つきで。</p></a>
-    <a class="mode card" href="/eigo/listen/"><span class="mode-ic">🎧</span><h2>聞き流しリスニング</h2><p>英検2級・準1級の単語と、熟語・長文を、英語 → 日本語 → 英語の順に耳で覚える音声（全31本・約16時間半）。単語は例文つきと例文なしの2種類。ジョギングや通勤中に、再生を押すだけで聞き続けられます。</p></a>
+    <a class="mode card" href="/eigo/listen/"><span class="mode-ic">🎧</span><h2>聞き流しリスニング</h2><p>英検2級・準1級・US-GAAPの単語と、熟語・長文を、英語 → 日本語 → 英語の順に耳で覚える音声（全54本・約23時間半）。単語は例文つきと例文なしの2種類。本物の決算書の英文もあります。ジョギングや通勤中に、再生を押すだけで聞き続けられます。</p></a>
     <a class="mode card mode-wide" href="/eigo/usgaap/"><span class="mode-ic">📊</span><h2>特設：US-GAAPの英語</h2><p>本物の年次報告書（Form 10-K）を教材に、BS・PL・キャッシュフローから税務、半導体の後工程まで。さわれる図解と音声、用語310語、ミニゲームつき。ここの用語と単語は、単語4択と穴埋めにも出てきます。経理・財務の実務で英語が要る人に。</p></a>
     <a class="mode card mode-wide" href="/eigo/usgaap/movie/"><span class="mode-ic">🎞️</span><h2>動画：『ウエハー1枚の大冒険』</h2><p>US-GAAPの特設ページの内容を、物語で学ぶ動画（全11章・約75分）。ピヨとシリコが、本物の Form 10-K を旅します。BS・PL・キャッシュフロー、税金、為替、長い英文の読み方、決算の英会話まで。</p></a>
   </section>
@@ -1838,14 +1838,15 @@ function vPos(k) {
 let LIDX = null, lidxLoading = null;
 function loadListenIdx() {
   if (!lidxLoading) lidxLoading = new Promise(res => {
-    const s = document.createElement('script'); s.src = 'data/listen-idx.js?v=1'; s.onload = res; s.onerror = res; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = 'data/listen-idx.js?v=2'; s.onload = res; s.onerror = res; document.head.appendChild(s);
   }).then(() => {   // 読み込みに失敗しても、番組の案内なしで動かす
     LIDX = Object.create(null);
     (window.EIGO.LISTEN_IDX || []).forEach(f => {
       let part = 0, end = f.parts[0];
       f.k.split('|').forEach((k, i) => {
         while (i >= end && part < f.parts.length - 1) end += f.parts[++part];
-        LIDX[k] = { f, n: i + 1, part: part + 1 };
+        if (f.lv === 'U') k = k[0] === '=' ? k.slice(1) : 'g:' + k;   // US-GAAPの番組：「=」は、ふだんの単語と共通の語
+        (LIDX[k] || (LIDX[k] = [])).push({ f, n: i + 1, part: part + 1 });
       });
     });
   });
@@ -1977,7 +1978,7 @@ function srchWhere(k) {
     li('⚡', `単語4択（${esc(v.short)}）`, `<span>ステージ${st + 1}（${st * VSTAGE + 1}〜${Math.min((st + 1) * VSTAGE, L.length)}語目）</span><button class="btn btn-sun btn-sm" type="button" data-vstart="${esc(k)}">この語を含む${n1}問を解く →</button>`);
   }
   const ls = LIDX && LIDX[k];
-  if (ls) li('🎧', '聞き流しリスニング', ls.f.progs.map(([id, name]) => `<a href="/eigo/listen/#${id}-${ls.part}/${ls.n}">${esc(name)} パート${ls.part}・${ls.n}${esc(ls.f.unit)}から聞く →</a>`).join(''));
+  if (ls) li('🎧', '聞き流しリスニング', ls.map(x => x.f.progs.map(([id, name]) => `<a href="/eigo/listen/#${id}-${x.part}/${x.n}">${esc(name)} パート${x.part}・${x.n}${esc(x.f.unit)}から聞く →</a>`).join('')).join(''));
   const o = occIndex()[k];
   if (o && o.ps.length) {
     const ps = o.ps.map(id => (E.PASSAGES || []).find(x => x.id === id)).filter(Boolean);

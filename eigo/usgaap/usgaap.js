@@ -135,8 +135,9 @@ function spoils(el, t) {
   return o.some(x => { const w = normText(x.textContent); return /[A-Za-z]/.test(w) && new RegExp('(^|[^A-Za-z])' + w.replace(/[^A-Za-z0-9 ]/g, '\\$&') + '([^A-Za-z]|$)', 'i').test(normText(t)); });
 }
 // 画面の位置（x, y）にある英語を探す：{el, n:文字のノード, s, e:何文字目か, k:見出し, t:表記, b:位置}
+const SCOPE = d.body.dataset.ugIn;                            // 引ける場所を、ページの一部にしぼるとき（聞き流しのページでは、US-GAAPの一覧だけ）
 function hitAt(x, y, el) {
-  if (!el || el.nodeType !== 1 || el.closest('input,select,textarea,.ipa,.pop-w,.wmk,#toast') || hush(el)) return null;
+  if (!el || el.nodeType !== 1 || el.closest('input,select,textarea,.ipa,.pop-w,.wmk,#toast') || hush(el) || (SCOPE && !el.closest(SCOPE + ',.pop'))) return null;
   const r = d.createRange(); let near = null;
   for (let n = el.firstChild; n; n = n.nextSibling) {
     if (n.nodeType !== 3 || !/[A-Za-z]/.test(n.data)) continue;
